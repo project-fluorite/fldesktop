@@ -7,6 +7,7 @@ from fldesktop.include.subsystem import Subsystem
 
 from pathlib import Path
 import subprocess
+import threading
 import logging
 import uuid
 import json
@@ -20,9 +21,10 @@ class Package:
         self.name = ""
         self.generic_name = {}
         self.version = ""
-        self.icon = self.comm.request("iconmgr", "get", "application-generic")
+        self.icon = self.comm.request(
+            "iconmgr", "get_src", "application-generic"
+        )
         self.custom_env = {}
-        self.search = False
         self.executable = False
         self.path = path
 
@@ -43,13 +45,13 @@ class Package:
         if path.exists():
             with open(path) as f:
                 data = json.load(f)
-            
+
             if "package" in data:
                 self.package = data["package"]
 
             if "name" in data:
                 self.name = data["name"]
-            
+
             if "generic_name" in data:
                 self.generic_name = data["generic_name"]
 
@@ -61,14 +63,14 @@ class Package:
             self.name = "Unknown"
             self.generic_name = {"en_US": "Unknown"}
 
-        if (self.mount_path / "bin" / "search").exists():
-            self.search = True
         if (self.mount_path / "bin" / "main").exists():
             self.executable = True
+        if (self.mount_path / "bin" / "autostart").exists():
+            self.exec("/application/bin/autostart")
 
         if (self.mount_path / "icon.fvgi").exists():
             with open(self.mount_path / "icon.fvgi") as f:
-                self.icon = self.comm.request("iconmgr", "parse", f.read())
+                self.icon = f.read()
 
     def mount(self):
         "Mount app squashfs"
@@ -77,21 +79,22 @@ class Package:
 
         os.makedirs(self.mount_path)
         subprocess.run(["squashfuse", self.path, self.mount_path])
-    
+
     def unmount(self):
 
         logging.info(f"Unmounting package from {self.mount_path}")
 
         subprocess.run(["fusermount", "-u", self.mount_path])
         os.rmdir(self.mount_path)
-    
-    def exec(self, arguments: list = []):
+
+    def exec(self, executable: str = "/application/bin/main",
+             arguments: list = []):
 
         if self.executable:
 
             args = [
                 "--bind", str(self.mount_path / "runtime"), "/",
-                "--bind", f"{self.mount_path / "bin"}", "/application/bin",
+                "--bind", f"{self.mount_path / 'bin'}", "/application/bin",
                 "--bind", os.environ["XDG_RUNTIME_DIR"], "/run/user/1000",
                 "--bind", str(Path.home()), "/home",
                 "--proc", "/proc"
@@ -102,21 +105,25 @@ class Package:
                 args.append(str(k))
                 args.append(str(v))
 
-            args.append("/application/bin/main")
+            args.append(executable)
+            args.extend(arguments)
 
             logging.debug(f"Running bwrap with these arguments: {args}")
 
-            proc = QProcess()
-            proc.finished.connect(
-                lambda code, status, proc=proc: self.on_proc_finished(
-                    code, status, proc
-                )
-            )
-            proc.start("/usr/bin/bwrap", args)
-
+            proc = subprocess.Popen(["/usr/bin/bwrap", *args])
             self.procs.append(proc)
 
-    def on_proc_finished(self, code: int, status, proc: QProcess):
+            thread = threading.Thread(
+                target=self._wait_for_proc, args=(proc,), daemon=True
+            )
+            thread.start()
+
+    def _wait_for_proc(self, proc):
+
+        code = proc.wait()
+        self.on_proc_finished(code, None, proc)
+
+    def on_proc_finished(self, code: int, status, proc):
 
         logging.debug(f"{self.package} instance exited with code {code}")
 
@@ -135,7 +142,6 @@ class PackageManager(Subsystem):
         super().__init__("pkgmgr")
 
         self.comm.register("pkgmgr", {
-            "get_apps": self.get_apps,
             "run_app": self.run_app,
             "unmount": self.unmount
         })
@@ -171,12 +177,7 @@ class PackageManager(Subsystem):
             package = Package(i, self.comm)
             self.loaded_packages[package.package] = package
 
-            logging.info(f"Loaded package {package.package}")
-    
-    def get_apps(self):
-        "Return app list"
-
-        return self.loaded_packages
+            logging.info(f"Loaded package {package.package}")self.loaded_packages
 
     def run_app(self, package: str, arguments: list = []):
         "Run app by it's package name"

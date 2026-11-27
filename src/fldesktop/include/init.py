@@ -84,6 +84,7 @@ class Init:
                     self.subsystems[task].start()
                     self.comm.wait_for_sv(f"{task}-core")
                 else:
+                    self.comm.request(f"{task}-core", "stop")
                     self.subsystems[task].stop()
 
             self.done_tasks.append(task)

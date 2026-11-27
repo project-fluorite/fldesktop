@@ -61,6 +61,10 @@ class Init:
         if service in self.services:
             self.services[service].start()
 
+    def stop_service(self, service: str):
+        if service in self.services:
+            self.services[service].cleanup()
+
 
 class Comm:
     def __init__(self, ss):
@@ -278,7 +282,11 @@ class Subsystem:
         self.request("init", {"name": self.name}, False)
 
         self.comm.register(
-            f"{self.name}-core", {"start_service": self.init.start_service}
+            f"{self.name}-core", {
+                "start_service": self.init.start_service,
+                "stop_service": self.init.stop_service,
+                "stop": self.ss_cleanup
+            }
         )
 
         self._setup_logging()
@@ -367,3 +375,6 @@ class Subsystem:
             return self.ssio.send(req, blocking=True, timeout=5)
         self.ssio.send(req, blocking=False)
         return None
+
+    def ss_cleanup(self):
+        ...

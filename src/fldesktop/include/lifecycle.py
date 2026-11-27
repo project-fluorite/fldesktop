@@ -72,7 +72,7 @@ class Lifecycle:
     def logout(self):
 
         self.core.init.stop()
-        self.core.socket.stop()
+        self.core.comm.request("tasksched", "schedule", self.core.socket.stop)
         self.core.comm.request("tasksched", "schedule", self.quit)
 
     def shutdown(self):

@@ -42,13 +42,14 @@ class Applet(UI):
 
     def get_icon(self):
 
-        pkgs = self.comm.request("pkgmgr", "get_apps")
+        src = self.comm.request(
+            "pkgmgr", "get_icon", self.attrs["Attr.UI.Applet.Package"]
+        )
 
-        for name, value in pkgs.items():
-            if name == self.attrs["Attr.UI.Applet.Package"]:
-                return value.icon
-
-        return self.comm.request("iconmgr", "get", "application-generic")
+        if isinstance(src, str):
+            return self.comm.request("iconmgr", "parse", src)
+        else:
+            return self.comm.request("iconmgr", "get", "application-generic")
 
     def apply_attrs(self):
         super().apply_attrs()
@@ -65,8 +66,6 @@ class Applet(UI):
                     self.attrs["Attr.UI.Applet.ButtonIcon"]
                 )
             )
-        #elif not self.attrs["Attr.UI.Applet.QIcon"].isNull():
-        #    self.button.setIcon(self.attrs["Attr.UI.Applet.QIcon"])
         elif self.attrs["Attr.UI.Applet.ButtonText"]:
             self.button.setIcon(QIcon())
         else:
