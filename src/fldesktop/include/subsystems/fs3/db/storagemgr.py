@@ -16,10 +16,9 @@ class StorageManager:
     def prepare(self) -> None:
         "Prepare working dir and files"
 
-        if not self.workdir_path.exists():
-            self.workdir_path.mkdir(parents=True, exist_ok=True)
-            self.blobs_path.mkdir(parents=True, exist_ok=True)
-            self.wal_path.touch()
+        self.workdir_path.mkdir(parents=True, exist_ok=True)
+        self.blobs_path.mkdir(parents=True, exist_ok=True)
+        self.wal_path.touch(exist_ok=True)
 
     def load(self) -> None:
         "Load transactions from WAL"
