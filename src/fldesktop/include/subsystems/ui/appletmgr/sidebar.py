@@ -31,6 +31,7 @@ class Sidebar(Surface):
 
 
         self.scrollable = QWidget()
+        self.scrollable.setMaximumWidth(175)
         self.scroller.setWidget(self.scrollable)
         self.scroller.setWidgetResizable(True)
         self.mlayout.addWidget(self.scroller)
