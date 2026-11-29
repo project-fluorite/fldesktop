@@ -63,11 +63,6 @@ class Init:
             )
 
         self.comm.request(
-            "tasksched", "schedule", lambda: \
-                self.comm.request("lifecycle", "quit")
-        )
-
-        self.comm.request(
             "tasksched", "schedule", lambda: self.mark_ready(False)
         )
 
