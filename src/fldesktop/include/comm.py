@@ -97,7 +97,6 @@ class GlobalComm:
                 ).start()
 
             case "emit":
-                logging.debug(f"EMIT {msg}")
                 self.emit(
                     msg["args"]["signal"],
                     *msg["args"]["args"], **msg["args"]["kwargs"],
@@ -130,8 +129,6 @@ class GlobalComm:
 
     def send(self, type: str, args: dict, ss: str,
              blocking: bool = False, reqid: str = ""):
-        if type == "emit":
-            logging.debug(f"Sending message {type} {args} to {ss}")
 
         if not reqid:
             reqid = str(uuid.uuid4())
