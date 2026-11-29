@@ -1,5 +1,5 @@
 from fldesktop.include.subsystems import (
-    fs3, ui, configmgr, os_manager, pkgmgr
+    fs3, ui, configmgr, os_manager, pkgmgr, appserver
 )
 
 
@@ -8,7 +8,8 @@ subsystems = {
     "fs3": fs3,
     "cfgmgr": configmgr,
     "osmgr": os_manager,
-    "pkgmgr": pkgmgr
+    "pkgmgr": pkgmgr,
+    "appserver": appserver
 }
 
 
@@ -26,7 +27,7 @@ init_seq = [
     "fs3",
     "pkgmgr",
     "cfgmgr",
-    "ui.appserver",
+    "appserver",
 
     "ui.localemgr",
     "ui.inputmgr",
