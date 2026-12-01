@@ -9,10 +9,13 @@ class Lifecycle:
         self.core = core
         self.core.comm.local_register(
             "lifecycle", {
-                "quit": self.quit,
+                "quit": lambda: self.core.comm.request(
+                    "tasksched", "schedule", self.quit),
+                "shutdown": lambda: self.core.comm.request(
+                    "tasksched", "schedule", self.shutdown),
+                "reboot": lambda: self.core.comm.request(
+                    "tasksched", "schedule", self.reboot),
                 "panic": self.panic,
-                "shutdown": self.shutdown,
-                "reboot": self.reboot,
                 "is_dev_environment": self.get_is_dev_env,
                 "is_ready": self.get_is_ready,
                 "is_task_done": self.is_task_done
