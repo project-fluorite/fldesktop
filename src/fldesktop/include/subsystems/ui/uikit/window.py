@@ -8,7 +8,7 @@ class Window(UI):
     def __init__(self, comm, name, attrs):
         super().__init__(
             comm, name, attrs, {
-                "Attr.UI.Window.Package": "none",
+                "Attr.UI.Package": "none",
                 "Attr.UI.Window.Title": "Application",
                 "Attr.UI.Window.Width": 600,
                 "Attr.UI.Window.Height": 400,
@@ -30,7 +30,7 @@ class Window(UI):
         self.winid, self.on_close = self.comm.request(
             "wm", "create_window", self.attrs["Attr.UI.Window.Title"],
             self.widget, self.get_win_icon(),
-            self.attrs["Attr.UI.Window.Package"],
+            self.attrs["Attr.UI.Package"],
             (self.attrs["Attr.UI.Window.Width"],
              self.attrs["Attr.UI.Window.Height"]),
             self.attrs["Attr.UI.Window.Type"]
@@ -42,7 +42,7 @@ class Window(UI):
     def get_win_icon(self):
 
         src = self.comm.request(
-            "pkgmgr", "get_icon", self.attrs["Attr.UI.Window.Package"]
+            "pkgmgr", "get_icon", self.attrs["Attr.UI.Package"]
         )
 
         if isinstance(src, str):

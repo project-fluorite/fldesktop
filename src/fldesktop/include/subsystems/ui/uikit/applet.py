@@ -9,7 +9,7 @@ class Applet(UI):
     def __init__(self, comm, name, attrs):
         super().__init__(comm, name, attrs, {
             "Attr.UI.Applet.ButtonText": "",
-            "Attr.UI.Applet.Package": "",
+            "Attr.UI.Package": "",
             "Attr.UI.Applet.ButtonIcon": ""
         })
 
@@ -43,7 +43,7 @@ class Applet(UI):
     def get_icon(self):
 
         src = self.comm.request(
-            "pkgmgr", "get_icon", self.attrs["Attr.UI.Applet.Package"]
+            "pkgmgr", "get_icon", self.attrs["Attr.UI.Package"]
         )
 
         if isinstance(src, str):
