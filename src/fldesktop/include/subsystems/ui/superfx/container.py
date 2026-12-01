@@ -297,30 +297,38 @@ class Container(QWidget):
             return
         self._restacking = True
         try:
-            for r in self.renderer._regs:
-                w = r.widget
-                if w is self._materialized:
-                    continue
-                if not _alive(w):
-                    continue
-                if w.parentWidget() is self and w.isVisible():
+            renderer = self.renderer
+            mat = self._materialized
+            if mat is not None and not _alive(mat):
+                mat = None
+
+            if _alive(renderer):
+                try:
+                    pos = {k: i for i, k in enumerate(self.children())}
+                except (RuntimeError, SystemError):
+                    pos = {}
+                ri = pos.get(renderer, -1)
+                need = ri < 0
+                if not need:
+                    for r in self.renderer._regs:
+                        w = r.widget
+                        if w is self._materialized or not _alive(w):
+                            continue
+                        if pos.get(w, -1) > ri and w.parentWidget() is self \
+                                and w.isVisible():
+                            need = True
+                            break
+                if need:
                     try:
-                        _q_raise(w)
+                        _q_raise(renderer)
                     except (RuntimeError, SystemError):
                         pass
 
-            if _alive(self.renderer):
+            if mat is not None:
                 try:
-                    _q_raise(self.renderer)
-                except (RuntimeError, SystemError):
-                    pass
-
-            m = self._materialized
-            if m is not None and _alive(m):
-                try:
-                    if not m.isVisible():
-                        _q_show(m)
-                    _q_raise(m)
+                    if not mat.isVisible():
+                        _q_show(mat)
+                    _q_raise(mat)
                 except (RuntimeError, SystemError):
                     pass
         finally:

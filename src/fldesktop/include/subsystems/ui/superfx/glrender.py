@@ -181,10 +181,6 @@ class GLRender(QOpenGLWidget):
         self._safety.timeout.connect(self._on_safety_tick)
         self._safety.start()
 
-        app = QApplication.instance()
-        if app is not None:
-            app.installEventFilter(self)
-
     def _request_frame(self):
         if self._update_pending:
             return
@@ -203,6 +199,7 @@ class GLRender(QOpenGLWidget):
         self._request_frame()
 
     def _tick_surfaces(self):
+        mat = self._materialized_widget
         for r in self._regs:
             w = r.widget
             if not _alive(w):
@@ -211,7 +208,7 @@ class GLRender(QOpenGLWidget):
             if not callable(fn):
                 continue
             try:
-                if fn() and _paintable(w):
+                if fn() and _paintable(w) and w is not mat:
                     r.dirty = True
             except Exception:
                 pass
@@ -276,7 +273,8 @@ class GLRender(QOpenGLWidget):
                 r = owner._reg_by_widget.get(__w)
             except (RuntimeError, SystemError):
                 r = None
-            if r is not None and not r._rendering:
+            if (r is not None and not r._rendering
+                    and __w is not owner._materialized_widget):
                 r.dirty = True
                 owner._request_frame()
             return __o(*args, **kwargs)
@@ -388,6 +386,7 @@ class GLRender(QOpenGLWidget):
         self._reg_by_widget[widget] = r
         self._apply_dont_show(r, True)
         self._install_update_hook(widget)
+        self._install_filters(widget)
         self._request_frame()
         return r
 
@@ -397,6 +396,7 @@ class GLRender(QOpenGLWidget):
                 self._regs.remove(r)
                 self._reg_by_widget.pop(widget, None)
                 self._uninstall_update_hook(widget)
+                self._remove_filters(widget)
 
                 tex = r.tex
                 r.tex = None
@@ -474,20 +474,43 @@ class GLRender(QOpenGLWidget):
             r.dirty = True
             self._request_frame()
 
+    def _install_filters(self, w):
+        try:
+            w.installEventFilter(self)
+            for child in w.findChildren(QWidget):
+                child.installEventFilter(self)
+        except (RuntimeError, SystemError):
+            pass
+
+    def _remove_filters(self, w):
+        try:
+            w.removeEventFilter(self)
+            for child in w.findChildren(QWidget):
+                child.removeEventFilter(self)
+        except (RuntimeError, SystemError):
+            pass
+
     def eventFilter(self, obj, ev):
-        if not isinstance(obj, QWidget):
-            return False
         if _app_closing() or self._shutting_down:
             return False
         et = ev.type()
 
-        if et == QEvent.Type.Move:
+        if et == QEvent.Type.ChildPolished:
+            try:
+                child = ev.child()
+                if child.isWidgetType():
+                    self._install_filters(child)
+            except (RuntimeError, SystemError, AttributeError):
+                pass
             return False
 
         if et not in (QEvent.Type.UpdateRequest,
                       QEvent.Type.Resize,
                       QEvent.Type.Show,
                       QEvent.Type.Paint):
+            return False
+
+        if not isinstance(obj, QWidget):
             return False
 
         r = self._reg_by_widget.get(obj)
@@ -497,6 +520,11 @@ class GLRender(QOpenGLWidget):
             return False
 
         if r._rendering:
+            return False
+
+        if (r.widget is self._materialized_widget
+                and (et == QEvent.Type.Paint
+                     or et == QEvent.Type.UpdateRequest)):
             return False
 
         if et == QEvent.Type.Paint:
@@ -1314,6 +1342,8 @@ class GLRender(QOpenGLWidget):
 
         for idx, r in enumerate(visible):
             is_mat = (r.widget is materialized)
+            if is_mat:
+                r.dirty = False
             ww = r.widget.width()
             wh = r.widget.height()
 
