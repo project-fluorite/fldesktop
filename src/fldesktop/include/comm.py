@@ -67,13 +67,14 @@ class GlobalComm:
             self.collect()
             ev.wait(timeout=0.01)
 
-    def collect(self):
+    def collect(self, schedule_new: bool = True):
         while True:
             msg = self.core.socket.collect()
             if not msg:
                 break
             self.process_message(msg, msg["subsystem"])
-        self.request("tasksched", "schedule", self.collect)
+        if schedule_new:
+            self.request("tasksched", "schedule", self.collect)
 
     def process_message(self, msg: dict, subsystem: str):
         #logging.debug(f"{subsystem}: {msg}")
@@ -145,7 +146,10 @@ class GlobalComm:
                         return self.replies.pop(reqid)
                     remaining = 5 - (time.time() - st)
                     if remaining <= 0:
+                        logging.warning(
+                            f"Timeout reached while waiting {ss} answer"
+                        )
                         return None
                     self._cond.wait(timeout=min(remaining, 0.01))
-                self.collect()
+                self.collect(False)
         return None
