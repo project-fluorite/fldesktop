@@ -143,7 +143,8 @@ class PackageManager(Subsystem):
 
         self.comm.register("pkgmgr", {
             "run_app": self.run_app,
-            "unmount": self.unmount
+            "unmount": self.unmount,
+            "get_icon": self.get_icon
         })
 
         self.apps_path = self.comm.request(
@@ -177,7 +178,7 @@ class PackageManager(Subsystem):
             package = Package(i, self.comm)
             self.loaded_packages[package.package] = package
 
-            logging.info(f"Loaded package {package.package}")self.loaded_packages
+            logging.info(f"Loaded package {package.package}")
 
     def run_app(self, package: str, arguments: list = []):
         "Run app by it's package name"
@@ -200,8 +201,13 @@ class PackageManager(Subsystem):
                 if not proc.waitForFinished(3000):
                     proc.kill()
 
-    def srv_cleanup(self):
-        "Service cleanup method for Init"
+    def get_icon(self, package: str):
+
+        if package in self.loaded_packages:
+            return self.loaded_packages[package].icon
+
+    def ss_cleanup(self):
+        "Subsystem cleanup"
 
         self.killall()
         self.unmount()
