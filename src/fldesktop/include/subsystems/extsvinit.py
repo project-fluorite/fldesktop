@@ -309,6 +309,8 @@ class ExtSvInit(Subsystem):
             self.comm.request("lifecycle", "is_dev_environment")
         )
 
+        self.mainloop()
+
     def gen_svs(self):
 
         svs = {}
@@ -338,3 +340,7 @@ class ExtSvInit(Subsystem):
             raise ValueError(f"Unknown service: {service}")
         svc.stop()
         return True
+
+
+if __name__ == "__main__":
+    ExtSvInit()
