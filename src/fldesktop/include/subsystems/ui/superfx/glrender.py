@@ -1,4 +1,5 @@
 import ctypes
+import math
 import time
 
 import numpy as np
@@ -7,6 +8,12 @@ from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QImage, QOpenGLContext, QSurfaceFormat
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QApplication, QWidget
+
+import OpenGL
+OpenGL.ERROR_CHECKING = False
+OpenGL.ERROR_LOGGING = False
+OpenGL.ARRAY_SIZE_CHECKING = False
+OpenGL.CONTEXT_CHECKING = False
 
 from OpenGL.GL import *
 from fldesktop.include.subsystems.ui.superfx.shaders import *
@@ -50,7 +57,64 @@ class _Reg:
         return (w.x(), w.y(), w.width(), w.height())
 
 
+def _rect_sub(d, r):
+    if not (d[0] < r[2] and r[0] < d[2] and d[1] < r[3] and r[1] < d[3]):
+        return [d]
+    out = []
+    if d[1] < r[1]:
+        out.append((d[0], d[1], d[2], r[1]))
+    if d[3] > r[3]:
+        out.append((d[0], r[3], d[2], d[3]))
+    y0 = max(d[1], r[1])
+    y1 = min(d[3], r[3])
+    if d[0] < r[0]:
+        out.append((d[0], y0, r[0], y1))
+    if d[2] > r[2]:
+        out.append((r[2], y0, d[2], y1))
+    return out
+
+
+def _rects_merge(rects):
+    return [(min(q[0] for q in rects), min(q[1] for q in rects),
+             max(q[2] for q in rects), max(q[3] for q in rects))]
+
+
+def _rects_hit(rects, r):
+    for d in rects:
+        if d[0] < r[2] and r[0] < d[2] and d[1] < r[3] and r[1] < d[3]:
+            return True
+    return False
+
+
+def _rects_cut(rects, r):
+    out = []
+    for d in rects:
+        out.extend(_rect_sub(d, r))
+    if len(out) > 24:
+        out = _rects_merge(out)
+    return out
+
+
+def _rects_add(rects, r):
+    for d in rects:
+        if d[0] <= r[0] and d[1] <= r[1] and d[2] >= r[2] and d[3] >= r[3]:
+            return rects
+    out = [d for d in rects
+           if not (r[0] <= d[0] and r[1] <= d[1]
+                   and r[2] >= d[2] and r[3] >= d[3])]
+    out.append(r)
+    if len(out) > 24:
+        out = _rects_merge(out)
+    return out
+
+
 class GLRender(QOpenGLWidget):
+    _uc = None
+    _frame_id = 0
+    _fu_key = None
+    _plan_scale = 0.0
+    _plan_total = 0
+
     def __init__(self, parent, config=None):
         super().__init__(parent)
         if config is None:
@@ -580,26 +644,36 @@ class GLRender(QOpenGLWidget):
             if n.endswith("[0]"):
                 n = n[:-3]
             out[n] = loc
+        self._uc = {}
         return out
-
     def _set(self, prog, name, *v):
         loc = self._uni.get(prog, {}).get(name, -1)
         if loc < 0:
             return
-        if len(v) == 1:
+        uc = self._uc
+        key = (prog, name)
+        if uc.get(key) == v:
+            return
+        uc[key] = v
+        n = len(v)
+        if n == 1:
             glUniform1f(loc, v[0])
-        elif len(v) == 2:
+        elif n == 2:
             glUniform2f(loc, v[0], v[1])
-        elif len(v) == 3:
+        elif n == 3:
             glUniform3f(loc, v[0], v[1], v[2])
-        elif len(v) == 4:
+        elif n == 4:
             glUniform4f(loc, v[0], v[1], v[2], v[3])
-
     def _seti(self, prog, name, value):
         loc = self._uni.get(prog, {}).get(name, -1)
-        if loc >= 0:
-            glUniform1i(loc, value)
-
+        if loc < 0:
+            return
+        uc = self._uc
+        key = (prog, name, 0)
+        if uc.get(key) == value:
+            return
+        uc[key] = value
+        glUniform1i(loc, value)
     def _create_quad(self):
         verts = np.array(
             [-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1],
@@ -625,10 +699,14 @@ class GLRender(QOpenGLWidget):
         if not tex:
             return 0
         glBindTexture(GL_TEXTURE_2D, tex)
+        glGetError()
+        failed = False
         try:
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0,
                          GL_RGBA, GL_UNSIGNED_BYTE, None)
         except GLError:
+            failed = True
+        if failed or glGetError() != GL_NO_ERROR:
             try:
                 glDeleteTextures(1, [tex])
             except Exception:
@@ -795,9 +873,12 @@ class GLRender(QOpenGLWidget):
         glBindTexture(GL_TEXTURE_2D, tex)
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
+        glGetError()
         try:
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h,
                             GL_RGBA, GL_UNSIGNED_BYTE, arr.tobytes())
+            if glGetError() != GL_NO_ERROR:
+                raise GLError("upload")
         except GLError:
             try:
                 glDeleteTextures(1, [tex])
@@ -850,9 +931,12 @@ class GLRender(QOpenGLWidget):
         glBindTexture(GL_TEXTURE_2D, r.tex)
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
         glPixelStorei(GL_UNPACK_ROW_LENGTH, row_bytes // 4)
+        glGetError()
         try:
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ww, wh,
                             GL_RGBA, GL_UNSIGNED_BYTE, bits)
+            if glGetError() != GL_NO_ERROR:
+                raise GLError("upload")
         except GLError:
             old = r.tex
             r.tex = None
@@ -914,36 +998,91 @@ class GLRender(QOpenGLWidget):
             return 0.0
         return max(1.0, s)
 
-    def _blur_texture(self, src_tex):
-        if not src_tex:
-            return 0
+    def _blur_plan(self):
         scale = self._blur_scale()
         levels = self._blur_levels()
         if scale <= 0.0 or levels <= 0:
-            return src_tex
-
+            self._plan_total = 0
+            return None
         W, H = self._scene_size
-        cur = src_tex
-        cur_size = (W, H)
-
+        base = BLUR_LEVELS - levels
+        raw = []
+        cur = (W, H)
         for i in range(levels):
             ds = self._blur_down_sizes[i]
-            self._kawase("kawase_down", cur,
-                         self._blur_down_fbos[i], ds, cur_size, scale)
-            cur = self._blur_down_texs[i]
-            cur_size = ds
-
-        base = BLUR_LEVELS - levels
+            raw.append(("kawase_down", self._blur_down_fbos[i],
+                        self._blur_down_texs[i], ds, cur, 1.0))
+            cur = ds
         for i in range(levels):
             j = base + i
             ds = self._blur_up_sizes[j]
-            self._kawase("kawase_up", cur,
-                         self._blur_up_fbos[j], ds, cur_size, scale)
-            cur = self._blur_up_texs[j]
-            cur_size = ds
+            raw.append(("kawase_up", self._blur_up_fbos[j],
+                        self._blur_up_texs[j], ds, cur, 2.0))
+            cur = ds
+        steps = []
+        after = 0
+        for k in range(len(raw) - 1, -1, -1):
+            prog, fbo, tex, ds, ss, taps = raw[k]
+            steps.append((prog, fbo, tex, ds, ss, after))
+            t = max(W / max(1, ss[0]), H / max(1, ss[1]))
+            after += int(math.ceil((scale * taps + 1.0) * t)) + 1
+        steps.reverse()
+        self._plan_scale = scale
+        self._plan_total = after
+        return steps
 
+    def _scissor(self, rect, margin, size, W, H):
+        x0 = max(0, rect[0] - margin)
+        y0 = max(0, rect[1] - margin)
+        x1 = min(W, rect[2] + margin)
+        y1 = min(H, rect[3] + margin)
+        sw, sh = size
+        fx = sw / W
+        fy = sh / H
+        dx0 = max(0, int(x0 * fx) - 1)
+        dx1 = min(sw, int(math.ceil(x1 * fx)) + 1)
+        dy0 = max(0, int((H - y1) * fy) - 1)
+        dy1 = min(sh, int(math.ceil((H - y0) * fy)) + 1)
+        glScissor(dx0, dy0, max(0, dx1 - dx0), max(0, dy1 - dy0))
+
+    def _blur_run(self, src_tex, steps, rect):
+        W, H = self._scene_size
+        scale = self._plan_scale
+        cur = src_tex
+        if rect is not None:
+            glEnable(GL_SCISSOR_TEST)
+        for prog, fbo, tex, ds, ss, after in steps:
+            if rect is not None:
+                self._scissor(rect, after, ds, W, H)
+            self._kawase(prog, cur, fbo, ds, ss, scale)
+            cur = tex
+        if rect is not None:
+            glDisable(GL_SCISSOR_TEST)
         return cur
 
+    def _blur_texture(self, src_tex):
+        if not src_tex:
+            return 0
+        steps = self._blur_plan()
+        if steps is None:
+            return src_tex
+        return self._blur_run(src_tex, steps, None)
+
+    def _glass_need_rect(self, r, W, H):
+        cfg = self.config
+        x, y, ww, wh = r.geom
+        k = abs(cfg.edge_offset) + 2.5 * abs(cfg.lens)
+        c = abs(cfg.chroma) * max(W, H)
+        mx = k * W + c + 4.0
+        my = k * H + c + 4.0
+        return (max(0, int(x - mx)), max(0, int(y - my)),
+                min(W, int(x + ww + mx) + 1), min(H, int(y + wh + my) + 1))
+
+    def _dirty_rect(self, geom, W, H, pad_px, reach):
+        x, y, ww, wh = geom
+        m = pad_px + reach + 1
+        return (max(0, x - m), max(0, y - m),
+                min(W, x + ww + m), min(H, y + wh + m))
     def _enable_glow(self, w):
         v = _prop(w, PROP_ENABLE_GLOW)
         return True if v is None else bool(v)
@@ -977,6 +1116,29 @@ class GLRender(QOpenGLWidget):
         except (TypeError, ValueError):
             return 1.0
 
+    def _frame_uniforms(self, W, H, pad_px):
+        cfg = self.config
+        ref = float(min(W, H))
+        s = self._set
+        s("window", "uResolution", float(W), float(H))
+        s("window", "uPadUV", pad_px / W, pad_px / H)
+        s("window", "uShadowOffsetPx",
+          cfg.shadow_offset[0] * ref, cfg.shadow_offset[1] * ref)
+        s("window", "uShadowSpreadPx", cfg.shadow_spread * ref)
+        s("window", "uShadowAlpha", cfg.shadow_alpha)
+        s("window", "uTint", *cfg.tint)
+        s("window", "uWaveStrength", cfg.wave_strength)
+        s("window", "uWaveScale", cfg.wave_scale)
+        s("window", "uWaveAngle", cfg.wave_angle)
+        s("window", "uTime", time.perf_counter() - self._t0)
+        s("window", "uChroma", cfg.chroma)
+        s("window", "uLens", cfg.lens)
+        s("window", "uNoise", cfg.noise)
+        s("window", "uRimStrength", cfg.rim_strength)
+        s("window", "uSparkleStrength", cfg.sparkle_strength)
+        s("window", "uEdgeOffset", cfg.edge_offset)
+        s("window", "uEdgeSensitivity", cfg.edge_sensitivity)
+
     def _draw_window(self, r, blurred_tex, W, H, pad_px, draw_surface):
         pid = self._progs.get("window")
         if not pid:
@@ -1003,40 +1165,24 @@ class GLRender(QOpenGLWidget):
         glBindTexture(GL_TEXTURE_2D, r.tex or 0)
         self._seti("window", "uSurface", 2)
 
+        key = (self._frame_id, W, H, pad_px)
+        if self._fu_key != key:
+            self._frame_uniforms(W, H, pad_px)
+            self._fu_key = key
+
         cfg = self.config
-        ref = float(min(W, H))
-        self._set("window", "uResolution", float(W), float(H))
-        self._set("window", "uRectMin", x / W, y / H)
-        self._set("window", "uRectSize", ww / W, wh / H)
-        self._set("window", "uPadUV", pad_px / W, pad_px / H)
-        self._set("window", "uShadowOffsetPx",
-                  cfg.shadow_offset[0] * ref,
-                  cfg.shadow_offset[1] * ref)
-        self._set("window", "uShadowSpreadPx", cfg.shadow_spread * ref)
-        self._set("window", "uShadowAlpha", cfg.shadow_alpha)
-        self._set("window", "uTint", *cfg.tint)
-        self._set("window", "uTintColor", *self._tint_color(r.widget))
-        self._set("window", "uTintAmount",
-                  cfg.tint_amount * self._tint_scale(r.widget))
-        self._set("window", "uOpacity", self._opacity(r.widget))
-        self._set("window", "uEnableGlow",
-                  1.0 if self._enable_glow(r.widget) else 0.0)
-        self._set("window", "uWaveStrength", cfg.wave_strength)
-        self._set("window", "uWaveScale", cfg.wave_scale)
-        self._set("window", "uWaveAngle", cfg.wave_angle)
-        self._set("window", "uTime", time.perf_counter() - self._t0)
-        self._set("window", "uGlass", 1.0 if r.glass else 0.0)
-        self._set("window", "uDrawSurface", 1.0 if draw_surface else 0.0)
-        self._set("window", "uChroma", cfg.chroma)
-        self._set("window", "uLens", cfg.lens)
-        self._set("window", "uNoise", cfg.noise)
-        self._set("window", "uRimStrength", cfg.rim_strength)
-        self._set("window", "uSparkleStrength", cfg.sparkle_strength)
-        self._set("window", "uEdgeOffset", cfg.edge_offset)
-        self._set("window", "uEdgeSensitivity", cfg.edge_sensitivity)
+        wd = r.widget
+        s = self._set
+        s("window", "uRectMin", x / W, y / H)
+        s("window", "uRectSize", ww / W, wh / H)
+        s("window", "uTintColor", *self._tint_color(wd))
+        s("window", "uTintAmount", cfg.tint_amount * self._tint_scale(wd))
+        s("window", "uOpacity", self._opacity(wd))
+        s("window", "uEnableGlow", 1.0 if self._enable_glow(wd) else 0.0)
+        s("window", "uGlass", 1.0 if r.glass else 0.0)
+        s("window", "uDrawSurface", 1.0 if draw_surface else 0.0)
 
         self._draw_quad()
-
     def _blit_window(self, geom, W, H, pad_px, target_fbo):
         if not target_fbo or not self._win_fbo:
             return
@@ -1155,13 +1301,19 @@ class GLRender(QOpenGLWidget):
         any_glass = any(r.glass for r in visible)
         glass_above = self._compute_glass_above(visible)
 
-        blurred_wallpaper = (self._blur_texture(self._blur_src_tex)
-                            if any_glass else 0)
-        blurred = blurred_wallpaper
+        self._frame_id += 1
+        steps = self._blur_plan() if any_glass else None
+        reach = self._plan_total
+        if not any_glass:
+            blur_tex = 0
+        elif steps is None:
+            blur_tex = self._blur_src_tex
+        else:
+            blur_tex = steps[-1][2]
+        dirty = [(0, 0, W, H)]
 
         for idx, r in enumerate(visible):
             is_mat = (r.widget is materialized)
-            is_last = (idx == n_visible - 1)
             ww = r.widget.width()
             wh = r.widget.height()
 
@@ -1169,24 +1321,29 @@ class GLRender(QOpenGLWidget):
                     or r.tex_wh != (ww, wh) or r.dirty):
                 self._refresh_surface_tex(r)
 
-            source_blur = blurred_wallpaper if is_mat else blurred
+            if steps is not None and r.glass:
+                need = self._glass_need_rect(r, W, H)
+                if _rects_hit(dirty, need):
+                    self._blur_run(self._blur_src_tex, steps, need)
+                    dirty = _rects_cut(dirty, need)
 
             if not is_mat:
-                self._draw_window(r, source_blur, W, H, pad_px, True)
+                self._draw_window(r, blur_tex, W, H, pad_px, True)
                 self._blit_window(r.geom, W, H, pad_px, self._scene_fbo)
                 if glass_above[idx]:
                     self._blit_window(r.geom, W, H, pad_px,
                                       self._blur_src_fbo)
             else:
-                self._draw_window(r, source_blur, W, H, pad_px, False)
+                self._draw_window(r, blur_tex, W, H, pad_px, False)
                 self._blit_window(r.geom, W, H, pad_px, self._scene_fbo)
                 if glass_above[idx]:
-                    self._draw_window(r, source_blur, W, H, pad_px, True)
+                    self._draw_window(r, blur_tex, W, H, pad_px, True)
                     self._blit_window(r.geom, W, H, pad_px,
                                       self._blur_src_fbo)
 
-            if not is_last and glass_above[idx]:
-                blurred = self._blur_texture(self._blur_src_tex)
+            if steps is not None and glass_above[idx]:
+                dirty = _rects_add(
+                    dirty, self._dirty_rect(r.geom, W, H, pad_px, reach))
 
         self._present(W, H)
 
