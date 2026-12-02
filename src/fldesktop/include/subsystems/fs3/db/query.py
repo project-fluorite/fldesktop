@@ -127,6 +127,4 @@ class QueryEngine:
         for filter in filters:
             filtered.append(self.process_filter(filter))
 
-        print("filtered", filtered)
-
         return intersect(filtered)
