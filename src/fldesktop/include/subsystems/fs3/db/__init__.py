@@ -146,7 +146,12 @@ class Database:
         while not self.stop.is_set():
             ts = self.queue.get()
             if "tr_id" in ts:
-                self.replies[ts["tr_id"]] = self.run_transaction(**ts)
+                r = self.run_transaction(**ts)
+                if "reply" in ts:
+                    if ts["reply"]:
+                        self.replies[ts["tr_id"]] = r
+                else:
+                    self.replies[ts["tr_id"]] = r
                 if self.gc.is_save_needed(ts):
                     self.storage.append(ts)
 
