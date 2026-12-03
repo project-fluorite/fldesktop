@@ -11,27 +11,27 @@ class Resolver:
 
         return self.db.create_node(attrs)
 
-    def delete_node(self, id: int):
+    def delete_node(self, id: str):
 
         self.db.delete_node(id)
 
-    def set_attrs(self, id: int, attrs: dict):
+    def set_attrs(self, id: str, attrs: dict):
 
         self.db.set_attrs(id, attrs)
 
-    def del_attrs(self, id: int, attrs: list):
+    def del_attrs(self, id: str, attrs: list):
 
         oldattrs = self.db.get_node(id)
         newattrs = {k: v for k, v in oldattrs.items() if k not in attrs}
         self.db.set_attrs(id, newattrs)
 
-    def get_attr(self, id: int, attr: str):
+    def get_attr(self, id: str, attr: str):
 
         nodeattrs = self.db.get_node(id)
         if attr in nodeattrs:
             return nodeattrs[attr]
 
-    def get_attrs(self, id: int):
+    def get_attrs(self, id: str):
 
         return self.db.get_node(id)
 
@@ -39,6 +39,6 @@ class Resolver:
 
         return self.db.query(filters)
 
-    def open(self, id: int):
+    def open(self, id: str):
 
         return self.db.open(id)
