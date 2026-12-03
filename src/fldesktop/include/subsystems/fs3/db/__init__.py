@@ -47,7 +47,7 @@ class Database:
 
         return uuid4
 
-    def delete_node(self, id: int) -> None:
+    def delete_node(self, id: str) -> None:
 
         logging.debug(f"Deleting node with id {id}")
 
@@ -58,7 +58,7 @@ class Database:
 
         self.gc.run()
 
-    def set_attrs(self, id: int, attrs: dict) -> None:
+    def set_attrs(self, id: str, attrs: dict) -> None:
 
         if id in self.db:
             self.db[id].attrs.update(attrs)
@@ -67,7 +67,7 @@ class Database:
 
         self.callback("modified", {"id": id, "attrs": attrs})
 
-    def get_node(self, id: int) -> dict | None:
+    def get_node(self, id: str) -> dict | None:
 
         with self.lock:
             if id in self.db:
@@ -87,7 +87,7 @@ class Database:
 
         return self.storage.open(id)
 
-    def update_index(self, id: int) -> None:
+    def update_index(self, id: str) -> None:
 
         if not id in self.db:
             return
@@ -188,13 +188,13 @@ class DatabaseManager:
 
         return self.db.replies.pop(tr_id)
 
-    def delete_node(self, id: int):
+    def delete_node(self, id: str):
 
         tr_id = str(uuid.uuid4())
 
         self.db.sched_transaction(
             method="delete_node", id=id,
-            tr_id=tr_id
+            attrs=self.get_node(id), tr_id=tr_id
         )
 
         while tr_id not in self.db.replies:
@@ -202,7 +202,7 @@ class DatabaseManager:
 
         return self.db.replies.pop(tr_id)
 
-    def set_attrs(self, id: int, attrs: dict):
+    def set_attrs(self, id: str, attrs: dict):
 
         tr_id = str(uuid.uuid4())
 
@@ -216,7 +216,7 @@ class DatabaseManager:
 
         return self.db.replies.pop(tr_id)
 
-    def get_node(self, id: int):
+    def get_node(self, id: str):
 
         return self.db.get_node(id)
 

@@ -9,7 +9,7 @@ class GarbageCollector:
         if "wal_load" in tr:
             return False
         
-        if tr["method"] == "create_node":
+        if tr["method"] in ["create_node", "delete_node"]:
             if "Attr.System.Type" in tr["attrs"]:
                 if str(tr["attrs"]["Attr.System.Type"]).startswith("Node.UI"):
                     return False
