@@ -50,7 +50,7 @@ class UI(Subsystem):
 
         self.app = QApplication()
 
-        self.timer = QTimer(interval=50)
+        self.timer = QTimer(interval=10)
         self.timer.timeout.connect(self.tick)
         self.timer.start()
 
