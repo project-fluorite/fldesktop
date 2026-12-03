@@ -67,14 +67,16 @@ class GlobalComm:
             self.collect()
             ev.wait(timeout=0.01)
 
-    def collect(self, schedule_new: bool = True):
-        while True:
-            msg = self.core.socket.collect()
-            if not msg:
-                break
-            self.process_message(msg, msg["subsystem"])
-        if schedule_new:
-            self.request("tasksched", "schedule", self.collect)
+    def collect(self, schedule_new=True):
+        try:
+            while (msg := self.core.socket.collect()):
+                try:
+                    self.process_message(msg, msg["subsystem"])
+                except Exception:
+                    logging.exception("process_message failed")
+        finally:
+            if schedule_new:
+                self.request("tasksched", "schedule", self.collect)
 
     def process_message(self, msg: dict, subsystem: str):
         #logging.debug(f"{subsystem}: {msg}")

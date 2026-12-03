@@ -324,8 +324,8 @@ class Subsystem:
 
         threading.excepthook = thread_excepthook
 
-    def tick(self):
-        r = self.ssio.receive(blocking=False)
+    def tick(self, blocking: bool = False):
+        r = self.ssio.receive(blocking)
         if r is None:
             if self.ssio.closed:
                 self._alive = False
@@ -336,8 +336,7 @@ class Subsystem:
 
     def mainloop(self):
         while self._alive:
-            self.tick()
-            time.sleep(0.01)
+            self.tick(True)
 
     def process_msg(self, msg: dict):
         if not isinstance(msg, dict):
