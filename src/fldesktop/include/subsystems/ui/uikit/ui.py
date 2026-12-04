@@ -30,3 +30,9 @@ class UI:
             self.attrs["Attr.UI.ClientHandlerUUID"],
             kwargs
         )
+
+    def suicide(self):
+
+        self.comm.request(
+            "fs3", "delete_node", self.name
+        )

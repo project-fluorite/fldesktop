@@ -36,7 +36,7 @@ class Window(UI):
             self.attrs["Attr.UI.Window.Type"]
         )
 
-        self.on_close.connect(lambda: self.event(type="close"))
+        self.on_close.connect(self.close_handler)
     
 
     def get_win_icon(self):
@@ -61,3 +61,8 @@ class Window(UI):
 
         if effect == "confetti":
             self.comm.request("wm", "spawn_effect", self.winid, "confetti")
+
+    def close_handler(self):
+
+        self.event(type="close")
+        self.suicide()
