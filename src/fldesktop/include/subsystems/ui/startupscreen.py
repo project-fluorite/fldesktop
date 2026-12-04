@@ -1,4 +1,5 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
+                               QProgressBar, QLabel)
 from PySide6.QtGui import QPainter, QColor, QBrush, QRadialGradient, QPixmap, QFont
 from PySide6.QtCore import Qt, QTimer, QPointF
 
@@ -10,7 +11,7 @@ import os
 import platform
 
 
-class ProgressBar(QWidget):
+class ProgressBarBk(QWidget):
     def __init__(self):
         super().__init__()
 
@@ -69,6 +70,39 @@ class ProgressBar(QWidget):
         return super().hideEvent(event)
 
 
+class ProgressBar(QWidget):
+    def __init__(self, comm):
+        super().__init__()
+
+        self.comm = comm
+
+        self.vl = QVBoxLayout(self)
+        self.hl = QHBoxLayout()
+
+        self.pb = QProgressBar()
+        self.pb.setTextVisible(False)
+        self.vl.addWidget(self.pb)
+
+        self.status = QLabel()
+        self.hl.addWidget(self.status)
+        self.hl.addStretch()
+
+        self.vl.addLayout(self.hl)
+
+        self.comm.subscribe("init_started_task", self.istrtt)
+        self.comm.subscribe("init_stopped_task", self.istpt)
+
+    def istrtt(self, task: str, n: int, of: int):
+
+        self.pb.setValue(int((n / of) * 100))
+        self.status.setText(f"{n}/{of} ({task})")
+
+    def istpt(self, task: str, n: int, of: int):
+
+        self.pb.setValue(int((n / of) * 100))
+        self.status.setText(f"{n}/{of} ({task})")
+
+
 class StartupScreen(Surface):
     def __init__(self, comm):
         super().__init__(comm, glass=False, auto_attach=False, layer=996)
@@ -84,7 +118,7 @@ class StartupScreen(Surface):
         self.l = QLabel(pixmap=self.load_dist_logo())
         self.l.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.pb = ProgressBar()
+        self.pb = ProgressBar(self.comm)
         self.pb.setFixedWidth(250)
 
         self.layout.addWidget(self.l)
@@ -138,7 +172,7 @@ class ShutdownScreen(Surface):
         self.l.setFont(f)
         self.l.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.pb = ProgressBar()
+        self.pb = ProgressBar(self.comm)
         self.pb.setFixedWidth(250)
 
         self.layout.addWidget(self.l)

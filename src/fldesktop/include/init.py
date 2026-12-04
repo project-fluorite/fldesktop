@@ -102,6 +102,11 @@ class Init:
             if task in self.done_tasks:
                 self.done_tasks.remove(task)
 
+        self.comm.emit(
+            f"init_{"stopped" if stop else "started"}_task",
+            task=task, n=init_seq.index(task) + 1, of=len(init_seq)
+        )
+
     def preload_subsystems(self):
 
         for name, ss in subsystems.items():
