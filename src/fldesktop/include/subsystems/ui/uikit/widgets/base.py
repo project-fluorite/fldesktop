@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+import shiboken6
 
 from fldesktop.include.subsystems.ui.uikit.ui import UI
 
@@ -128,12 +129,15 @@ class Widget(UI):
             self._cleanup()
 
         if hasattr(self, "qwidget"):
-            self.qwidget.setParent(None)
-            self.qwidget.deleteLater()
+            if shiboken6.isValid(self.qwidget):
+                self.qwidget.setParent(None)
+                self.qwidget.deleteLater()
         if hasattr(self, "qlayout"):
-            self.qlayout.deleteLater()
+            if shiboken6.isValid(self.qlayout):
+                self.qlayout.deleteLater()
         if hasattr(self, "qaction"):
-            self.qaction.deleteLater()
+            if shiboken6.isValid(self.qaction):
+                self.qaction.deleteLater()
 
     def tr(self, base_text: str):
         "Translate text"
