@@ -29,7 +29,7 @@ class Service:
 
         try:
             self.obj = self.obj(self.comm)
-        except ArithmeticError as e:
+        except Exception as e:
             tb = traceback.extract_tb(e.__traceback__)[-1]
             file = tb.filename.split("/")[-1]
             logging.critical(
@@ -113,11 +113,10 @@ class SSIO:
     def __init__(self, path: str | None = None):
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._receive_buffer = bytearray()
-        self._request_lock = threading.Lock()
+        self._send_lock = threading.Lock()
         self._state_lock = threading.Lock()
         self._events = queue.Queue()
-        self._pending_reply = None
-        self._pending_id = None
+        self._pending: dict[str, queue.Queue] = {}
         self._closed = False
 
         if path is None:
@@ -141,38 +140,34 @@ class SSIO:
     def send(self, data: dict, blocking: bool = True, timeout: float | None = None):
         data_bytes = msgpack.packb(data)
         prefix = struct.pack(">I", len(data_bytes))
+        reqid = data.get("id")
 
         reply_queue = queue.Queue(maxsize=1) if blocking else None
 
-        with self._request_lock:
+        if blocking:
+            with self._state_lock:
+                if self._closed:
+                    return None
+                self._pending[reqid] = reply_queue
+
+        try:
+            with self._send_lock:
+                self.socket.sendall(prefix + data_bytes)
+        except OSError:
             if blocking:
                 with self._state_lock:
-                    if self._closed:
-                        return None
-                    self._pending_reply = reply_queue
-                    self._pending_id = data.get("id")
+                    self._pending.pop(reqid, None)
+            raise
 
-            try:
-                self.socket.sendall(prefix + data_bytes)
-            except OSError:
-                if blocking:
-                    with self._state_lock:
-                        if self._pending_reply is reply_queue:
-                            self._pending_reply = None
-                            self._pending_id = None
-                raise
+        if not blocking:
+            return None
 
-            if not blocking:
-                return None
-
-            try:
-                return reply_queue.get(timeout=timeout)
-            except queue.Empty:
-                with self._state_lock:
-                    if self._pending_reply is reply_queue:
-                        self._pending_reply = None
-                        self._pending_id = None
-                return None
+        try:
+            return reply_queue.get(timeout=timeout)
+        except queue.Empty:
+            with self._state_lock:
+                self._pending.pop(reqid, None)
+            return None
 
     def receive(self, blocking: bool = True) -> dict | None:
         try:
@@ -216,13 +211,9 @@ class SSIO:
 
                 if isinstance(message, dict) and message.get("type") == "reply":
                     with self._state_lock:
-                        reply_queue = self._pending_reply
-                        reqid = self._pending_id
-                        if reply_queue is not None and message.get("id") == reqid:
-                            self._pending_reply = None
-                            self._pending_id = None
-                        else:
-                            reply_queue = None
+                        reply_queue = self._pending.pop(
+                            message.get("id"), None
+                        )
                     if reply_queue is not None:
                         reply_queue.put(message.get("args") or {})
                     continue
@@ -232,9 +223,11 @@ class SSIO:
                     continue
 
                 with self._state_lock:
-                    reply_queue = self._pending_reply
-                    self._pending_reply = None
-                    self._pending_id = None
+                    if len(self._pending) == 1:
+                        reply_queue = next(iter(self._pending.values()))
+                        self._pending.clear()
+                    else:
+                        reply_queue = None
                 if reply_queue is not None:
                     reply_queue.put(message)
         except (OSError, ValueError):
@@ -242,11 +235,10 @@ class SSIO:
         finally:
             with self._state_lock:
                 self._closed = True
-                reply_queue = self._pending_reply
-                self._pending_reply = None
-                self._pending_id = None
-            if reply_queue is not None:
-                reply_queue.put(None)
+                pending = list(self._pending.values())
+                self._pending.clear()
+            for q in pending:
+                q.put(None)
             self._events.put(_CLOSED)
 
 
@@ -332,7 +324,10 @@ class Subsystem:
             return
         if not r:
             return
-        self.process_msg(r)
+        try:
+            self.process_msg(r)
+        except Exception:
+            logging.exception(f"Unhandled exception in {self.name} handler")
 
     def mainloop(self):
         while self._alive:

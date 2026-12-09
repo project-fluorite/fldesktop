@@ -16,6 +16,8 @@ class GlobalComm:
         self._cond = threading.Condition()
         self._service_events = {}
 
+        self._request_sem = threading.Semaphore(64)
+
     def register(self, subsystem: str, name: str, methods: list):
         self.services[name] = methods
         self.subsystem_mapping[name] = subsystem
@@ -48,7 +50,7 @@ class GlobalComm:
         return None
 
     def emit(self, signal: str, *args, **kwargs):
-        for ssn in self.core.init.subsystems.keys():
+        for ssn in list(self.core.init.subsystems.keys()):
             self.send(
                 "emit", {"signal": signal, "args": args, "kwargs": kwargs},
                 ssn,
@@ -65,7 +67,7 @@ class GlobalComm:
                 )
                 return
             self.collect()
-            ev.wait(timeout=0.01)
+            ev.wait(timeout=0.001)
 
     def collect(self, schedule_new=True):
         try:
@@ -79,8 +81,6 @@ class GlobalComm:
                 self.request("tasksched", "schedule", self.collect)
 
     def process_message(self, msg: dict, subsystem: str):
-        #logging.debug(f"{subsystem}: {msg}")
-
         for i in ("type", "args", "id"):
             if i not in msg:
                 return
@@ -93,11 +93,19 @@ class GlobalComm:
                 )
 
             case "request":
-                threading.Thread(
-                    target=self._handle_remote_request,
-                    args=(msg, subsystem),
-                    daemon=True,
-                ).start()
+                if self._request_sem.acquire(blocking=False):
+                    threading.Thread(
+                        target=self._handle_remote_request,
+                        args=(msg, subsystem),
+                        daemon=True,
+                    ).start()
+                else:
+                    logging.warning(
+                        f"Request concurrency limit reached from {subsystem}"
+                    )
+                    self.send(
+                        "reply", {"reply": None}, subsystem, False, msg["id"]
+                    )
 
             case "emit":
                 self.emit(
@@ -125,10 +133,15 @@ class GlobalComm:
         except Exception:
             logging.exception(f"request handler failed: {msg!r}")
             r = None
+        finally:
+            self._request_sem.release()
 
         if isinstance(r, dict):
             r = r.get("reply")
-        self.send("reply", {"reply": r}, subsystem, False, msg["id"])
+        try:
+            self.send("reply", {"reply": r}, subsystem, False, msg["id"])
+        except Exception:
+            logging.exception(f"Failed to send reply: {msg!r}")
 
     def send(self, type: str, args: dict, ss: str,
              blocking: bool = False, reqid: str = ""):
@@ -138,7 +151,12 @@ class GlobalComm:
         req = {"type": type, "args": args, "id": reqid}
 
         if ss in self.core.init.subsystems:
-            self.request("socketserver", "send", ss, req)
+            sent = self.request("socketserver", "send", ss, req)
+            if not sent:
+                logging.warning(
+                    f"No client handler for {ss!r}, message dropped"
+                )
+                return None
 
         if blocking:
             st = time.time()

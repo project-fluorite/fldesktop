@@ -10,19 +10,41 @@ from typing import Optional
 
 
 class ClientHandler:
-    def __init__(self, connection: socket.socket, client_address: str, comm):
+    def __init__(self, connection: socket.socket, client_address: str, comm,
+                 on_close=None):
         self.connection = connection
         self.client_address = client_address
         self.comm = comm
         self.is_active = True
         self.uuid = str(uuid.uuid4())
         self.thread = None
+        self._on_close = on_close
 
         self.incoming = queue.Queue()
         self.ss_name = ""
 
-    def send(self, s: str | dict):
+        self._send_queue = queue.Queue()
+        self._writer_thread = threading.Thread(
+            target=self._writer_loop, daemon=True
+        )
+        self._writer_thread.start()
 
+    def _writer_loop(self):
+        while True:
+            data_bytes = self._send_queue.get()
+            if data_bytes is None:
+                return
+            try:
+                prefix = struct.pack(">I", len(data_bytes))
+                self.connection.sendall(prefix + data_bytes)
+            except (BrokenPipeError, OSError) as e:
+                logging.error(
+                    f"Failed to send data to {self.client_address}: {e}"
+                )
+                self.close()
+                return
+
+    def send(self, s: str | dict):
         if not self.is_active:
             return
 
@@ -30,17 +52,8 @@ class ClientHandler:
             self.close()
             return
 
-        s = msgpack.dumps(s)
-
-        try:
-            message_length = len(s)
-            length_prefix = struct.pack(">I", message_length)
-            self.connection.sendall(length_prefix + s)
-        except (BrokenPipeError, OSError) as e:
-            logging.error(
-                f"Failed to send data to {self.client_address}: {e}"
-            )
-            self.close()
+        data_bytes = msgpack.dumps(s)
+        self._send_queue.put(data_bytes)
 
     def handle_client(self):
         "Client handling logics"
@@ -92,6 +105,8 @@ class ClientHandler:
 
         self.is_active = False
 
+        self._send_queue.put(None)
+
         try:
             self.connection.shutdown(socket.SHUT_RDWR)
         except:
@@ -100,6 +115,9 @@ class ClientHandler:
             self.connection.close()
         except:
             pass
+
+        if self._on_close is not None:
+            self._on_close(self)
 
         logging.info(f"Client {self.uuid} ({self.ss_name}) disconnected")
 
@@ -150,7 +168,10 @@ class SocketServer:
                 connection, client_address = self.server_socket.accept()
                 logging.info("Accepted a new client")
 
-                handler = ClientHandler(connection, client_address, self.comm)
+                handler = ClientHandler(
+                    connection, client_address, self.comm,
+                    on_close=self._remove_handler,
+                )
                 client_thread = threading.Thread(
                     target=handler.handle_client,
                     daemon=False
@@ -165,26 +186,30 @@ class SocketServer:
                     logging.error(f"Server error: {e}")
                 break
 
+    def _remove_handler(self, handler: ClientHandler):
+        try:
+            self._client_handlers.remove(handler)
+        except ValueError:
+            pass
+
     def stop(self):
         "Stop server"
 
         logging.info("Stopping server...")
         self._stop_event.set()
 
-        # Close client handlers
-        for handler in self._client_handlers:
+        for handler in list(self._client_handlers):
             try:
                 handler.close()
             except Exception as e:
                 logging.error(f"An error occured while closing a client: {e}")
 
-        for handler in self._client_handlers:
+        for handler in list(self._client_handlers):
             if handler.thread and handler.thread.is_alive():
                 handler.thread.join(timeout=2.0)
                 if handler.thread.is_alive():
                     logging.error("Client thread was not stopped")
 
-        # Close and unlink server socket
         if self.server_socket:
             try:
                 self.server_socket.shutdown(socket.SHUT_RDWR)
@@ -205,13 +230,14 @@ class SocketServer:
         logging.info("Appserver stopped")
 
     def send(self, subsystem: str, data: dict):
-
-        for h in self._client_handlers:
+        for h in list(self._client_handlers):
             if h.ss_name == subsystem:
                 h.send(data)
+                return True
+        return False
 
     def collect(self):
-        for i in self._client_handlers:
+        for i in list(self._client_handlers):
             try:
                 return i.incoming.get_nowait()
             except queue.Empty:
