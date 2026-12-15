@@ -30,7 +30,7 @@ class Database:
         self.storage = StorageManager(self, storage_path)
         self.storage.load()
 
-    def create_node(self, attrs: dict = {}) -> None:
+    def create_node(self, attrs: dict = {}) -> str:
 
         uuid4 = base64.urlsafe_b64encode(uuid.uuid4().bytes) \
             .decode().rstrip("=")
@@ -56,16 +56,17 @@ class Database:
 
         self.callback("deleted", {"id": id})
 
-        self.gc.run()
+        self.gc.node_deleted(id)
 
-    def set_attrs(self, id: str, attrs: dict) -> None:
+    def set_attrs(self, id: str, attrs: dict, notify: bool = True) -> None:
 
         if id in self.db:
             self.db[id].attrs.update(attrs)
 
         self.update_index(id)
 
-        self.callback("modified", {"id": id, "attrs": attrs})
+        if notify:
+            self.callback("modified", {"id": id, "attrs": attrs})
 
     def get_node(self, id: str) -> dict | None:
 
@@ -128,7 +129,10 @@ class Database:
                     case "set_attrs":
                         if "id" not in kwargs or "attrs" not in kwargs:
                             return
-                        return self.set_attrs(kwargs["id"], kwargs["attrs"])
+                        return self.set_attrs(
+                            kwargs["id"], kwargs["attrs"],
+                            kwargs["notify"]
+                        )
 
                     case "open":
                         if "id" not in kwargs:
@@ -207,13 +211,14 @@ class DatabaseManager:
 
         return self.db.replies.pop(tr_id)
 
-    def set_attrs(self, id: str, attrs: dict):
+    def set_attrs(self, id: str, attrs: dict, notify: bool = True):
 
         tr_id = str(uuid.uuid4())
 
         self.db.sched_transaction(
             method="set_attrs", 
-            id=id, attrs=attrs, tr_id=tr_id
+            id=id, attrs=attrs, tr_id=tr_id,
+            notify=notify
         )
 
         while tr_id not in self.db.replies:
