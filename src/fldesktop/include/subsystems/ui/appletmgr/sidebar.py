@@ -59,7 +59,7 @@ class Sidebar(Surface):
     def del_applet(self, applet: Applet):
 
         self.applets.remove(applet)
-        applet.close()
+        applet.delete()
         self.reattach_applets()
 
     def show(self, disable_anim: bool = False):
