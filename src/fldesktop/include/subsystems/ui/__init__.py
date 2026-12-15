@@ -8,8 +8,7 @@ from fldesktop.include.subsystems.ui import (
     localemgr, input, desktop, superfx,
     uikit, background, iconmgr, thememgr, wm,
     startupscreen, lockscreen, panel, dialogs,
-    appletmgr, systemsounds, search, fade_effect,
-    appserver
+    appletmgr, systemsounds, search, fade_effect
 )
 
 from PySide6.QtWidgets import QApplication
@@ -35,8 +34,7 @@ SERVICES = {
     "appletmgr": appletmgr.AppletManager,
     "systemsounds": systemsounds.SystemSounds,
     "search": search.Search,
-    "fadeeffect": fade_effect.FadeEffect,
-    "appserver": appserver.AppServer
+    "fadeeffect": fade_effect.FadeEffect
 }
 
 
