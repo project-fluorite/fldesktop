@@ -170,9 +170,6 @@ class Window(Surface):
             self.prev_size_mi = self.size()
             self.animate_minimize()
             self.minimized = True
-            self.comm.request(
-                "panel", "add_minimized", self.qicon, self.toggle_minimized
-            )
             self.comm.request("wm", "change_focus")
         else:
             self.animate_unminimize()
