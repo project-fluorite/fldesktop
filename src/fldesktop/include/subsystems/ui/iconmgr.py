@@ -288,13 +288,12 @@ class IconManager:
 
         path = Path(__file__).resolve().parent / "assets" / "icons"
 
-        for i in path.iterdir():
-            if i.suffix == ".fvgi":
-                try:
-                    icon, src = self.load_icon(i)
-                except Exception as e:
-                    logging.warning(f"Failed to load icon {i.stem}: {e}")
-                    icon = QIcon()
+        for i in path.glob("**/*.fvgi"):
+            try:
+                icon, src = self.load_icon(i)
+            except Exception as e:
+                logging.warning(f"Failed to load icon {i.stem}: {e}")
+                icon = QIcon()
 
-                self.icons[i.stem] = icon
-                self.icon_srcs[i.stem] = src
+            self.icons[i.stem] = icon
+            self.icon_srcs[i.stem] = src
