@@ -1,0 +1,5 @@
+rectangle x=0 y=2 w=15 h=11 fill=blue outline=darkwhite
+polygon x1=1 y1=12 x2=5 y2=7 x3=9 y3=12 fill=darkgreen outline=darkgreen
+polygon x1=6 y1=12 x2=9 y2=8 x3=12 y3=12 fill=green outline=green
+circle x=10 y=6 r=1 fill=lightyellow outline=lightyellow
+rectangle x=0 y=2 w=15 h=11 fill=transparent outline=darkwhite
