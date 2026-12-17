@@ -1,3 +1,5 @@
+from OpenGL.wrapper import returnCArgument
+
 from fldesktop.include.subsystems.fs3.models import Node
 from fldesktop.include.subsystems.fs3.db.storagemgr import StorageManager
 from fldesktop.include.subsystems.fs3.db.gc import GarbageCollector
@@ -29,6 +31,7 @@ class Database:
         self.querier = QueryEngine(self)
         self.storage = StorageManager(self, storage_path)
         self.storage.load()
+        self.storage.shrink()
 
     def create_node(self, attrs: dict = {}) -> str:
 
@@ -86,7 +89,8 @@ class Database:
 
     def open(self, id: str) -> str:
 
-        return self.storage.open(id)
+        with self.lock:
+            return self.storage.open(id)
 
     def update_index(self, id: str) -> None:
 
@@ -101,6 +105,13 @@ class Database:
                 self.index[name].append(id)
             else:
                 self.index[name] = [id]
+
+    def bulk_load(self, data: dict):
+
+        for dn in data:
+            node = Node(dn, data[dn])
+            self.db[dn] = node
+            self.update_index(dn)
 
     def sched_transaction(self, **kwargs):
 
@@ -132,12 +143,12 @@ class Database:
                         return self.set_attrs(
                             kwargs["id"], kwargs["attrs"],
                             kwargs["notify"]
-                        )
+                            )
 
-                    case "open":
-                        if "id" not in kwargs:
+                    case "bulk_load":
+                        if "data" not in kwargs:
                             return
-                        return self.open(kwargs["id"])
+                        return self.bulk_load(kwargs["data"])
 
                     case _:
                         return
@@ -240,17 +251,7 @@ class DatabaseManager:
 
     def open(self, id: str):
 
-        tr_id = str(uuid.uuid4())
-
-        self.db.sched_transaction(
-            method="open", id=id,
-            tr_id=tr_id
-        )
-
-        while tr_id not in self.db.replies:
-            time.sleep(0.001)
-
-        return self.db.replies.pop(tr_id)
+        return self.db.open(id)
 
     def stop_thread(self):
 

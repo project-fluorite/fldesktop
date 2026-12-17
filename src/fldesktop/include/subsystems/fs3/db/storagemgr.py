@@ -1,5 +1,6 @@
 from pathlib import Path
 import msgpack
+import uuid
 
 
 class StorageManager:
@@ -35,6 +36,27 @@ class StorageManager:
 
         with open(self.wal_path, "a+b") as f:
             f.write(msgpack.dumps(tr))
+
+    def shrink(self) -> None:
+        "Shrink DB atomically"
+
+        data = {}
+
+        for node in self.db.db:
+            data[node] = self.db.db[node].attrs
+
+        trs = {
+            "id": str(uuid.uuid4()),
+            "method": "bulk_load",
+            "data": data
+        }
+
+        tp = self.workdir_path / "wal.new"
+
+        with open(tp, "wb") as f:
+            f.write(msgpack.dumps(trs))
+
+        tp.replace(self.wal_path)
 
     def open(self, id: str) -> str:
         "Touch blob and return its path"
