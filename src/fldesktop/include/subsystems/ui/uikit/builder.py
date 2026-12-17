@@ -2,6 +2,7 @@ from fldesktop.include.subsystems.ui.uikit.widgets import widgets
 from fldesktop.include.subsystems.ui.uikit.widgets.base import Widget
 from fldesktop.include.subsystems.ui.uikit.applet import Applet
 from fldesktop.include.subsystems.ui.uikit.window import Window
+from fldesktop.include.subsystems.ui.uikit.application import Application
 
 import logging
 import locale
@@ -20,7 +21,7 @@ class Builder:
 
         self.objects[node_id] = Applet(self.comm, node_id, node_attrs)
 
-    def create_widget(self, node_id: int, node_attrs: dict):
+    def create_widget(self, node_id: str, node_attrs: dict):
 
         logging.debug(
             f"Creating widget from node {node_id} with attrs {node_attrs}"
@@ -38,7 +39,11 @@ class Builder:
 
         self.objects[node_id] = Window(self.comm, node_id, node_attrs)
 
-    def process_relation(self, node_id: int, node_attrs: dict):
+    def create_app(self, node_id: str, node_attrs: dict):
+
+        self.objects[node_id] = Application(self.comm, node_id, node_attrs)
+
+    def process_relation(self, node_id: str, node_attrs: dict):
 
         logging.debug(
             f"Processing relation with id {node_id}, attrs {node_attrs}"

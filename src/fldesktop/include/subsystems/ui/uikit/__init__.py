@@ -12,18 +12,26 @@ class UIKit:
             }
         )
 
+        self.comm.request(
+            "fs3", "register_handler", "Node.UI", "uikit", "request"
+        )
+
         self.comm.subscribe("fs3_node_created", self.on_fs3_node_created)
         self.comm.subscribe("fs3_node_modified", self.on_fs3_node_modified)
         self.comm.subscribe("fs3_node_deleted", self.on_fs3_node_deleted)
 
         self.builder = builder.Builder(self)
 
-    def on_fs3_node_created(self, id: int, attrs: dict):
+    def on_fs3_node_created(self, id: str, attrs: dict):
 
         if "Attr.System.Type" in attrs:
             if isinstance(attrs["Attr.System.Type"], str):
 
-                if attrs["Attr.System.Type"] == "Node.UI.Window":
+                if attrs["Attr.System.Type"] == "Node.UI.Application":
+
+                    self.builder.create_app(id, attrs)
+
+                elif attrs["Attr.System.Type"] == "Node.UI.Window":
 
                     self.builder.create_window(id, attrs)
 
@@ -53,9 +61,9 @@ class UIKit:
             "appserver", "handler_callback", handler_uuid, data
         )
 
-    def request(self, id: str, method: str, kwargs: dict):
+    def request(self, id: str, rmethod: str, kwargs: dict):
 
-        return self.builder.request(id, method, kwargs)
+        return self.builder.request(id, rmethod, kwargs)
 
     def srv_cleanup(self):
 
