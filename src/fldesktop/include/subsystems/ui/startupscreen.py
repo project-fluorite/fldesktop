@@ -249,5 +249,3 @@ class StartupScreenManager:
         self.shutdown.refresh_geometry()
 
         self.comm.request("fade_effect", "fadein")
-
-        self.poll_timer.start()
