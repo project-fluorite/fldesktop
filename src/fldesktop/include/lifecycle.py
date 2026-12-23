@@ -47,7 +47,7 @@ class Lifecycle:
 
         self.core.tasksched.tick()
 
-        time.sleep(0.0001)
+        time.sleep(0.001)
 
     def quit(self):
 
@@ -81,5 +81,11 @@ class Lifecycle:
     def shutdown(self):
         self.logout()
 
+        if not self.is_dev_environment:
+            self.core.comm.request("osmgr", "poweroff")
+
     def reboot(self):
         self.logout()
+
+        if not self.is_dev_environment:
+            self.core.comm.request("osmgr", "reboot")
