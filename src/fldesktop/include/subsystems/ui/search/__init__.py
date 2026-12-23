@@ -11,9 +11,9 @@ class Search:
         self.comm.register("search", {
             "get_btn": self.get_btn
         })
+
+        self.btn = SearchBtn(self.comm)
     
     def get_btn(self) -> SearchBtn:
-        "Create and return search button"
-        self.btn = SearchBtn(self.comm)
 
         return self.btn
