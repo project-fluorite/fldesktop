@@ -2,6 +2,8 @@ import logging
 import uuid
 import time
 import threading
+import queue
+from concurrent.futures import ThreadPoolExecutor
 
 
 class GlobalComm:
@@ -13,10 +15,11 @@ class GlobalComm:
         self.subsystem_mapping = {}
 
         self.replies = {}
-        self._cond = threading.Condition()
+        self._reply_lock = threading.Lock()
         self._service_events = {}
 
         self._request_sem = threading.Semaphore(64)
+        self._executor = ThreadPoolExecutor(max_workers=64)
 
     def register(self, subsystem: str, name: str, methods: list):
         self.services[name] = methods
@@ -94,11 +97,9 @@ class GlobalComm:
 
             case "request":
                 if self._request_sem.acquire(blocking=False):
-                    threading.Thread(
-                        target=self._handle_remote_request,
-                        args=(msg, subsystem),
-                        daemon=True,
-                    ).start()
+                    self._executor.submit(
+                        self._handle_remote_request, msg, subsystem
+                    )
                 else:
                     logging.warning(
                         f"Request concurrency limit reached from {subsystem}"
@@ -114,9 +115,10 @@ class GlobalComm:
                 )
 
             case "reply":
-                with self._cond:
-                    self.replies[msg["id"]] = msg["args"]
-                    self._cond.notify_all()
+                with self._reply_lock:
+                    q = self.replies.pop(msg["id"], None)
+                if q is not None:
+                    q.put(msg["args"])
 
             case "log":
                 logging.log(
@@ -150,26 +152,37 @@ class GlobalComm:
             reqid = str(uuid.uuid4())
         req = {"type": type, "args": args, "id": reqid}
 
+        reply_q = None
+        if blocking:
+            reply_q = queue.Queue()
+            with self._reply_lock:
+                self.replies[reqid] = reply_q
+
         if ss in self.core.init.subsystems:
             sent = self.request("socketserver", "send", ss, req)
             if not sent:
                 logging.warning(
                     f"No client handler for {ss!r}, message dropped"
                 )
+                if blocking:
+                    with self._reply_lock:
+                        self.replies.pop(reqid, None)
                 return None
 
         if blocking:
             st = time.time()
-            while True:
-                with self._cond:
-                    if reqid in self.replies:
-                        return self.replies.pop(reqid)
-                    remaining = 5 - (time.time() - st)
-                    if remaining <= 0:
-                        logging.warning(
-                            f"Timeout reached while waiting {ss} answer"
-                        )
-                        return None
-                    self._cond.wait(timeout=min(remaining, 0.01))
-                self.collect(False)
+            try:
+                while True:
+                    try:
+                        return reply_q.get(timeout=0.01)
+                    except queue.Empty:
+                        if time.time() - st > 5:
+                            logging.warning(
+                                f"Timeout reached while waiting {ss} answer"
+                            )
+                            return None
+                        self.collect(False)
+            finally:
+                with self._reply_lock:
+                    self.replies.pop(reqid, None)
         return None
