@@ -67,6 +67,7 @@ class UI(Subsystem):
 
     def reboot(self):
         self.comm.request("ssmgr", "show_shutdown", True)
+        self.comm.request("lifecycle", "reboot")
 
 
 if __name__ == "__main__":
