@@ -1,6 +1,5 @@
 from fldesktop.include.subsystems import (
-    fs3, ui, configmgr, os_manager, pkgmgr, appserver,
-    extsvinit
+    fs3, ui, configmgr, pkgmgr, appserver, extsvinit
 )
 
 
@@ -8,7 +7,6 @@ subsystems = {
     "ui": ui,
     "fs3": fs3,
     "cfgmgr": configmgr,
-    "osmgr": os_manager,
     "pkgmgr": pkgmgr,
     "appserver": appserver,
     "extsvinit": extsvinit
@@ -17,7 +15,6 @@ subsystems = {
 
 init_seq = [
     "extsvinit",
-    "osmgr",
 
     "extsvinit.udev",
     "extsvinit.weston",

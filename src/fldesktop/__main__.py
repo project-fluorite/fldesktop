@@ -16,7 +16,8 @@
 
 
 from fldesktop.include import (
-    lifecycle, init, comm, logconfig, tasksched, socket
+    lifecycle, init, comm, logconfig, tasksched, socket,
+    os_manager
 )
 
 import logging
@@ -40,6 +41,8 @@ class Main:
         self.init = init.Init(self.comm)
 
         self.socket = socket.SocketServer(self.comm)
+
+        self.osmgr = os_manager.OSManager(self.comm)
 
         self.lifecycle = lifecycle.Lifecycle(self)
 
