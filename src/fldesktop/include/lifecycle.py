@@ -34,10 +34,11 @@ class Lifecycle:
 
         self.alive = True
 
+    def mainloop(self):
+
         self.core.comm.collect()
         self.core.init.start()
 
-    def mainloop(self):
         while self.alive:
 
             try:

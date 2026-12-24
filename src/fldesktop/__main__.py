@@ -40,11 +40,11 @@ class Main:
 
         self.init = init.Init(self.comm)
 
-        self.socket = socket.SocketServer(self.comm)
-
         self.osmgr = os_manager.OSManager(self.comm)
 
         self.lifecycle = lifecycle.Lifecycle(self)
+
+        self.socket = socket.SocketServer(self.comm)
 
         self.lifecycle.mainloop()
 
