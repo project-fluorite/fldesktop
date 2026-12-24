@@ -15,6 +15,8 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QTimer
 
 import logging
+import glob
+import time
 
 
 SERVICES = {
@@ -59,7 +61,29 @@ class UI(Subsystem):
             }
         )
 
+        self.wait_udev()
+
         self.app.exec()
+
+    def wait_udev(self):
+
+        while True:
+
+            cards = glob.glob("/dev/dri/card*")
+            events = glob.glob("/dev/input/event*")
+
+            logging.debug(
+                (
+                    f"Waiting for udev. "
+                    f"Cards: {bool(cards)}, "
+                    f"events: {bool(events)}"
+                )
+            )
+
+            if bool(cards) and bool(events):
+                break
+
+            time.sleep(0.1)
 
     def shutdown(self):
         self.comm.request("ssmgr", "show_shutdown")
