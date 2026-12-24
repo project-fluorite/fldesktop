@@ -30,6 +30,8 @@ class Lifecycle:
             )
         )
 
+        self.setup_env()
+
         self.alive = True
 
         self.core.comm.collect()
@@ -48,6 +50,13 @@ class Lifecycle:
         self.core.tasksched.tick()
 
         time.sleep(0.001)
+
+    def setup_env(self):
+        if not self.is_dev_environment:
+            os.environ["XDG_RUNTIME_DIR"] = "/run/user/0/"
+            os.makedirs(os.environ["XDG_RUNTIME_DIR"], exist_ok=True)
+            os.chmod(os.environ["XDG_RUNTIME_DIR"], 0o700)
+            os.chown(os.environ["XDG_RUNTIME_DIR"], 0, 0)
 
     def quit(self):
 
