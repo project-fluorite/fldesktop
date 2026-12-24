@@ -17,6 +17,7 @@ from PySide6.QtCore import QTimer
 import logging
 import glob
 import time
+import subprocess
 
 
 SERVICES = {
@@ -48,6 +49,10 @@ class UI(Subsystem):
 
         self.init.set_services(SERVICES)
 
+        if not self.comm.request("lifecycle", "is_dev_environment"):
+            self.wait_udev()
+            self.configure_rendering()
+
         self.app = QApplication()
 
         self.timer = QTimer(interval=10)
@@ -60,8 +65,6 @@ class UI(Subsystem):
                 "reboot": self.reboot
             }
         )
-
-        self.wait_udev()
 
         self.app.exec()
 
@@ -84,6 +87,36 @@ class UI(Subsystem):
                 break
 
             time.sleep(0.1)
+
+    def configure_rendering(self):
+
+        egl_ok = False
+
+        try:
+            result = subprocess.run(
+                ["eglinfo", "-B"],
+                capture_output=True, text=True, timeout=3
+            )
+            if result.returncode == 0:
+                output = result.stdout.lower()
+                egl_ok = not (
+                    "llvmpipe" in output
+                    or "softpipe" in output
+                    or "virgl" in output
+                )
+        except Exception as e:
+            logging.warning(f"Failed to check eglinfo: {e}")
+
+        if egl_ok:
+            logging.info("Using Wayland/EGL")
+            os.environ["QT_QPA_PLATFORM"] = "wayland"
+            os.environ["PYOPENGL_PLATFORM"] = "egl"
+            os.environ["WAYLAND_DISPLAY"] = "wayland-0"
+        else:
+            logging.info("Using XCB/GLX")
+            os.environ["QT_QPA_PLATFORM"] = "xcb"
+            os.environ["PYOPENGL_PLATFORM"] = "glx"
+            os.environ["DISPLAY"] = ":0"
 
     def shutdown(self):
         self.comm.request("ssmgr", "show_shutdown")
