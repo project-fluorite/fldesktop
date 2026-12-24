@@ -33,7 +33,7 @@ class SVWorker:
         self.spawn()
 
     def spawn(self):
-        args = ["/usr/bin/env", "/bin/python", self.fpath]
+        args = ["/usr/bin/python3", self.fpath]
 
         proc = subprocess.Popen(
             args,
