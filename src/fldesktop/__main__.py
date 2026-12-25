@@ -29,7 +29,7 @@ class Main:
         logging.basicConfig(
             level=logging.DEBUG if True else logging.INFO,
             format="%(asctime)s: %(filename)s: %(levelname)s: %(message)s",
-            handlers=[logconfig.handler]
+            handlers=[logconfig.get_handler()]
         )
 
         logging.info(f"Welcome to fldesktop")

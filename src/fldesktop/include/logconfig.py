@@ -1,45 +1,36 @@
 import logging
 import sys
+import os
 
 
 class ColorFormatter(logging.Formatter):
-    # ANSI-коды
-    GREY = '\033[90m'       # серый (bright black)
-    WHITE = '\033[97m'      # белый (bright white)
+    GREY = '\033[90m'
+    WHITE = '\033[97m'
     RESET = '\033[0m'
 
     LEVEL_COLORS = {
-        'DEBUG':    '\033[36m',   # голубой
-        'INFO':     '\033[32m',   # зелёный
-        'WARNING':  '\033[33m',   # жёлтый
-        'ERROR':    '\033[31m',   # красный
-        'CRITICAL': '\033[1;41m', # жирный на красном фоне
+        'DEBUG': '\033[36m',
+        'INFO': '\033[32m',
+        'WARNING': '\033[33m',
+        'ERROR': '\033[31m',
+        'CRITICAL': '\033[1;41m',
     }
 
     def format(self, record):
-        # Сохраняем оригинальные значения
         original_levelname = record.levelname
 
-        # Окрашиваем levelname во временной копии записи
         level_color = self.LEVEL_COLORS.get(record.levelname, '')
         record.levelname = f"{level_color}{record.levelname}{self.RESET}"
 
-        # Форматируем "серую" часть и levelname отдельно
         grey_fmt = logging.Formatter(f"{self.GREY}%(asctime)s: %(filename)s:{self.RESET}")
         grey_part = grey_fmt.format(record)
-        # теперь record.levelname уже окрашен
         level_part = record.levelname
         message_part = f"{self.WHITE}{record.getMessage()}{self.RESET}"
 
-        # Восстанавливаем оригинал
         record.levelname = original_levelname
 
-        # Собираем итоговую строку
-        # asctime: filename: levelname: message
-        # берём только уровень из окрашенного, остальное из частей
         result = f"{grey_part} {level_part}: {message_part}"
 
-        # Если есть исключение — добавим traceback
         if record.exc_info:
             if not record.exc_text:
                 record.exc_text = self.formatException(record.exc_info)
@@ -51,5 +42,17 @@ class ColorFormatter(logging.Formatter):
         return result
 
 
-handler = logging.StreamHandler(sys.stdout)
-handler.setFormatter(ColorFormatter())
+def get_handler():
+
+    if os.getpid() == 1:
+        serial_out = open(
+            "/dev/ttyS0", "w", buffering=1,
+            encoding="utf-8", errors="replace"
+        )
+        handler = logging.StreamHandler(serial_out)
+    else:
+        handler = logging.StreamHandler(sys.stdout)
+
+    handler.setFormatter(ColorFormatter())
+
+    return handler
