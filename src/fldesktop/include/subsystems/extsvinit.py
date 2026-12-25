@@ -41,8 +41,6 @@ SERVICES = {
             "export XDG_SEAT=seat0 && "
             "export SEATD_VTBOUND=0 && "
             "export LIBSEAT_BACKEND=builtin && "
-            "export XCURSOR_THEME=Oxygen_Black && "
-            "export XCURSOR_SIZE=24 && "
             "exec weston --backend=drm --socket=wayland-0 --xwayland"
         ),
         "wait": "while [ ! -S /run/user/0/wayland-0 ]; do sleep 0.05; done",
