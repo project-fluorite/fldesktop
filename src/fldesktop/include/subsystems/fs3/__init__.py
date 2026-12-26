@@ -43,14 +43,7 @@ class FS3(Subsystem):
 
         print(f"Requested request_! {id}, {rmethod}, {args}")
 
-        ntype = self.resolver.get_attr(id, "Attr.System.Type")
-
-        print(f"Ntype is {ntype}")
-
-        if not ntype:
-            return
-
-        return self.handlermgr.request(id, rmethod, args, ntype)
+        return self.handlermgr.request(id, rmethod, args)
 
     def srv_cleanup(self):
 

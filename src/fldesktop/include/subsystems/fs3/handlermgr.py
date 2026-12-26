@@ -1,7 +1,7 @@
 class Handler:
-    def __init__(self, comm, ntype: str, sv: str, method: str):
+    def __init__(self, comm, filters: list, sv: str, method: str):
         self.comm = comm
-        self.ntype = ntype
+        self.filters = filters
         self.sv = sv
         self.method = method
 
@@ -18,10 +18,10 @@ class HandlerManager:
 
         self.handlers = []
 
-    def register(self, ntype: str, sv: str, method: str):
+    def register(self, filters: list, sv: str, method: str):
         "Register a handler"
 
-        self.handlers.append(Handler(self.comm, ntype, sv, method))
+        self.handlers.append(Handler(self.comm, filters, sv, method))
 
     def unregister(self, sv: str, method: str):
         "Unregister a handler"
@@ -30,31 +30,23 @@ class HandlerManager:
             if h.sv == sv and h.method == method:
                 self.handlers.remove(h)
 
-    def request(self, id: str, method: str, args: dict, ntype: str):
+    def request(self, id: str, method: str, args: dict):
         "Perform a request"
 
-        h = self._find_handler(ntype)
+        h = self._find_handler(id)
 
         if h is None:
             return
 
-        print(f"Found handler: {h.ntype}, {h.sv}, {h.method}")
+        print(f"Found handler: {h.filters}, {h.sv}, {h.method}")
 
         return h.handle(id, method, args)
 
-    def _find_handler(self, target: str):
-        "Find suitable handler"
+    def _find_handler(self, id: str):
+        "Find suitable handler for id"
 
-        target_parts = tuple(target.split("."))
+        for h in self.handlers:
+            ids = self.comm.request("fs3", "query", h.filters)
 
-        valid_prefixes = [
-            hnd for hnd in self.handlers \
-                if target_parts[: len(hnd.ntype.split("."))] \
-                    == tuple(hnd.ntype.split("."))
-        ]
-
-        return max(
-            valid_prefixes, key=lambda x: len(x.ntype.split(".")),
-            default=None
-        )
-
+            if id in ids:
+                return h
