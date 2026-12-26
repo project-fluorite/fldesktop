@@ -13,7 +13,15 @@ class UIKit:
         )
 
         self.comm.request(
-            "fs3", "register_handler", "Node.UI", "uikit", "request"
+            "fs3", "register_handler",
+            [
+                {
+                    "op": "startswith",
+                    "attr": "Attr.System.Type",
+                    "value": "Node.UI"
+                }
+            ],
+            "uikit", "request"
         )
 
         self.comm.subscribe("fs3_node_created", self.on_fs3_node_created)
