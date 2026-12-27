@@ -1,5 +1,4 @@
 import uuid
-import time
 
 
 class GarbageCollector:
@@ -10,7 +9,7 @@ class GarbageCollector:
     def is_save_needed(self, tr):
         "Prevent saving unneccesary nodes"
 
-        if "wal_load" in tr:
+        if "wal_load" in tr or tr["attrs"] is None:
             return False
         
         if tr["method"] in ["create_node", "delete_node"]:
@@ -34,36 +33,63 @@ class GarbageCollector:
 
         return True
 
-    def run(self):
-        "Run garbage collection"
+    def node_deleted(self, id: str):
+
+        # temporary solution
+
+        if getattr(self, "_gc_busy", False):
+            self._gc_pending.append(id)
+            return
+
+        if not hasattr(self, "_gc_relations"):
+            self._gc_relations = {}
+            self._gc_refs = {}
+            for ndid, node in self.db.db.items():
+                attrs = node.attrs
+                if attrs.get("Attr.System.Type") == "Node.Relation":
+                    rfrom = attrs.get("Attr.Relation.From")
+                    rto = attrs.get("Attr.Relation.To")
+                    if rfrom is not None and rto is not None:
+                        self._gc_relations[ndid] = (rfrom, rto)
+                        self._gc_refs.setdefault(rfrom, set()).add(ndid)
+                        self._gc_refs.setdefault(rto, set()).add(ndid)
+
+        self._gc_busy = True
+        self._gc_pending = [id]
         ignored = set()
 
-        while True:
-            deleted_any = False
+        try:
+            while self._gc_pending:
+                nid = self._gc_pending.pop()
 
-            for ndid, node in self.db.db.items():
-                if ndid in ignored:
-                    continue
+                for rel in self._gc_refs.pop(nid, ()):
+                    if rel not in ignored:
+                        ignored.add(rel)
+                        self._gc_pending.append(rel)
 
-                if node.attrs.get("Attr.System.Type") == "Node.Relation":
-                    rfrom = node.attrs.get("Attr.Relation.From")
-                    rto = node.attrs.get("Attr.Relation.To")
+                pair = self._gc_relations.pop(nid, None)
+                if pair is not None:
+                    rfrom, rto = pair
+                    s = self._gc_refs.get(rfrom)
+                    if s: s.discard(nid)
+                    s = self._gc_refs.get(rto)
+                    if s: s.discard(nid)
 
-                    if rfrom is not None and rto is not None:
-                        has_from = (rfrom in self.db.db) and (rfrom not in ignored)
-                        has_to = (rto in self.db.db) and (rto not in ignored)
+                    has_from = (rfrom in self.db.db) and (rfrom not in ignored)
+                    has_to = (rto in self.db.db) and (rto not in ignored)
 
-                        if not has_from or not has_to:
-                            self.delete_node(ndid, node.attrs)
-                            ignored.add(ndid)
-                            deleted_any = True
+                    if not has_from and has_to and rto not in ignored:
+                        ignored.add(rto)
+                        self._gc_pending.append(rto)
 
-                            if not has_from and has_to:
-                                self.delete_node(rto, self.db.db[rto].attrs)
-                                ignored.add(rto)
+            for ndid in ignored:
+                node = self.db.db.get(ndid)
+                if node is not None:
+                    self.delete_node(ndid, node.attrs)
+        finally:
+            self._gc_busy = False
+            self._gc_pending = []
 
-            if not deleted_any:
-                break
 
     def delete_node(self, id: str, attrs: dict):
 
