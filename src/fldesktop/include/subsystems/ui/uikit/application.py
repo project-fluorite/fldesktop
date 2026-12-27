@@ -10,7 +10,10 @@ class Application(UI):
             "Attr.UI.Package": "",
         })
 
-        self.callables = {}
+        self.callables = {
+            "new_window": self.new_window,
+            "close": self.close
+        }
 
         self.apply_attrs()
 
@@ -24,3 +27,11 @@ class Application(UI):
     def delete(self):
 
         self.comm.request("appapplet", "rm_app", self)
+
+    def new_window(self):
+
+        self.event(type="new_window")
+
+    def close(self):
+
+        self.event(type="close")
