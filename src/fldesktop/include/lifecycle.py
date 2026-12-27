@@ -102,6 +102,9 @@ class Lifecycle:
         self.logout()
 
         if not self.is_dev_environment:
-            self.core.comm.request("osmgr", "reboot")
+            self.core.comm.request(
+                "tasksched", "schedule",
+                lambda: self.core.comm.request("osmgr", "reboot")
+            )
         else:
             self.core.comm.request("tasksched", "schedule", self.quit)
