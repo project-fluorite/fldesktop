@@ -39,7 +39,7 @@ class FS3(Subsystem):
             f"fs3_node_{type}", **kwargs
         )
 
-    def request_(self, id: str, rmethod: str, args: dict):
+    def request_(self, id: str, rmethod: str, args: dict = {}):
 
         print(f"Requested request_! {id}, {rmethod}, {args}")
 
