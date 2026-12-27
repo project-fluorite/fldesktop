@@ -12,7 +12,7 @@ class Application(UI):
 
         self.callables = {
             "new_window": self.new_window,
-            "close": self.close
+            "quit": self.quit
         }
 
         self.apply_attrs()
@@ -32,6 +32,6 @@ class Application(UI):
 
         self.event(type="new_window")
 
-    def close(self):
+    def quit(self):
 
-        self.event(type="close")
+        self.event(type="quit")

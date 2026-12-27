@@ -31,10 +31,10 @@ class AppItem(QWidget):
             comm.request("localemgr", "tr", "New window")
         )
         self.a_new_window.triggered.connect(app.new_window)
-        self.a_close_app = self.menu.addAction(
-            comm.request("localemgr", "tr", "Close")
+        self.a_quit = self.menu.addAction(
+            comm.request("localemgr", "tr", "Quit")
         )
-        self.a_close_app.triggered.connect(app.close)
+        self.a_quit.triggered.connect(app.quit)
 
 
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
