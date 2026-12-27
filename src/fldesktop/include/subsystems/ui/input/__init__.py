@@ -11,7 +11,7 @@ class InputManager:
         self.comm.register(
             "inputmgr", {
                 "set_locale": self.set_locale,
-                "cycle_locale": self.cycle_locale,
+                "get_locales": self.get_locales,
                 "get_current_locale": self.get_current_locale
             }
         )
@@ -34,19 +34,11 @@ class InputManager:
         self.filter.set_layout(locale)
         self.current_locale = locale
 
-    def cycle_locale(self) -> str:
-        "Cycle keyboard locales"
-
-        i = self.locales.index(self.current_locale)
-
-        if i + 1 < len(self.locales):
-            self.set_locale(self.locales[i + 1])
-            return self.locales[i + 1]
-        else:
-            self.set_locale(self.locales[0])
-            return self.locales[0]
-
     def get_current_locale(self) -> str:
         "Return the current locale"
 
         return self.current_locale
+
+    def get_locales(self) -> list:
+
+        return self.locales

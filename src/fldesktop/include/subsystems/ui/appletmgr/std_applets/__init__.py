@@ -8,5 +8,6 @@ APPLETS = [
     network.Network,
     calendar.Calendar,
     apps.Apps,
+    ime.InputMethod,
     power.Power
 ]
