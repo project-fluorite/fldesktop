@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import (QVBoxLayout, QHBoxLayout, QWidget,
-                               QLabel, QScrollArea)
+                               QLabel, QScrollArea, QMenu)
 from PySide6.QtCore import Qt
 
 from fldesktop.include.subsystems.ui.uikit.applet import Applet
@@ -25,6 +25,22 @@ class AppItem(QWidget):
         self.hlayout.addWidget(self.title)
 
         self.hlayout.addStretch()
+
+        self.menu = QMenu()
+        self.a_new_window = self.menu.addAction(
+            comm.request("localemgr", "tr", "New window")
+        )
+        self.a_new_window.triggered.connect(app.new_window)
+        self.a_close_app = self.menu.addAction(
+            comm.request("localemgr", "tr", "Close")
+        )
+        self.a_close_app.triggered.connect(app.close)
+
+
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(
+            lambda pos: self.menu.exec(self.mapToGlobal(pos))
+        )
 
 
 class RunningAppList(QScrollArea):
@@ -62,7 +78,14 @@ class RunningAppList(QScrollArea):
 
 class Apps(Applet):
     def __init__(self, comm):
-        super().__init__(comm, "", {})
+        super().__init__(
+            comm, "",
+            {
+                "Attr.UI.Applet.ButtonIcon": comm.request(
+                    "iconmgr", "get_src", "running-apps-applet"
+                )
+            }
+        )
 
         self.comm.register(
             "appapplet",
@@ -78,6 +101,9 @@ class Apps(Applet):
         self.lbl = QLabel(
             self.comm.request("localemgr", "tr", "Running applications")
         )
+        f = self.lbl.font()
+        f.setWeight(f.Weight.DemiBold)
+        self.lbl.setFont(f)
         self.qlayout.addWidget(self.lbl)
 
         self.rlist = RunningAppList(self.comm)
