@@ -37,6 +37,8 @@ class Desktop(QWidget):
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setFixedSize(QApplication.primaryScreen().availableSize())
         self.setWindowTitle("fldesktop")
+        self.setObjectName("desktop")
+        self.setStyleSheet("#desktop { background-color: black; }")
 
         self.setMinimumSize(800, 600)
     
