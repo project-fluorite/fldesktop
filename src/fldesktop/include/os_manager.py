@@ -40,11 +40,11 @@ class OSManager:
 
     def poweroff(self):
 
-        subprocess.run(["poweroff", "-f"])
+        subprocess.run(["/usr/sbin/poweroff", "-f"])
 
     def reboot(self):
 
-        subprocess.run(["reboot", "-f"])
+        subprocess.run(["/usr/sbin/reboot", "-f"])
 
     def reap_zombies(self, signum, frame):
 

@@ -86,16 +86,22 @@ class Lifecycle:
 
         self.core.init.stop()
         self.core.comm.request("tasksched", "schedule", self.core.socket.stop)
-        self.core.comm.request("tasksched", "schedule", self.quit)
 
     def shutdown(self):
         self.logout()
 
         if not self.is_dev_environment:
-            self.core.comm.request("osmgr", "poweroff")
+            self.core.comm.request(
+                "tasksched", "schedule",
+                lambda: self.core.comm.request("osmgr", "poweroff")
+            )
+        else:
+            self.core.comm.request("tasksched", "schedule", self.quit)
 
     def reboot(self):
         self.logout()
 
         if not self.is_dev_environment:
             self.core.comm.request("osmgr", "reboot")
+        else:
+            self.core.comm.request("tasksched", "schedule", self.quit)
