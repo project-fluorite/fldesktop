@@ -1,5 +1,5 @@
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QScrollArea, QPushButton,
-                               QSizePolicy, QLabel, QFrame)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QScrollArea,
+                               QFrame, QScroller)
 from PySide6.QtCore import Qt
 
 from fldesktop.include.subsystems.ui.widgets.surface import Surface
@@ -29,6 +29,10 @@ class Sidebar(Surface):
         )
         self.scroller.setStyleSheet("QScrollArea { border: none; }")
 
+        QScroller.grabGesture(
+            self.scroller.viewport(),
+            QScroller.ScrollerGestureType.LeftMouseButtonGesture
+        )
 
         self.scrollable = QWidget()
         self.scrollable.setMaximumWidth(175)
