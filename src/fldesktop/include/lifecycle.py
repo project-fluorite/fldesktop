@@ -44,7 +44,7 @@ class Lifecycle:
             try:
                 self.tick()
             except KeyboardInterrupt:
-                self.logout()
+                self.shutdown()
 
     def tick(self):
 
