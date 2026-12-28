@@ -33,10 +33,7 @@ class Database:
         self.storage.load()
         self.storage.shrink()
 
-    def create_node(self, attrs: dict = {}) -> str:
-
-        uuid4 = base64.urlsafe_b64encode(uuid.uuid4().bytes) \
-            .decode().rstrip("=")
+    def create_node(self, uuid4: str, attrs: dict = {}) -> str:
 
         logging.debug(f"Creating node with attrs {attrs} and id {uuid4}")
 
@@ -62,6 +59,8 @@ class Database:
         self.gc.node_deleted(id)
 
     def set_attrs(self, id: str, attrs: dict, notify: bool = True) -> None:
+
+        logging.debug(f"Setting attrs! {id} {attrs}")
 
         if id in self.db:
             self.db[id].attrs.update(attrs)
@@ -128,9 +127,9 @@ class Database:
 
                 match kwargs["method"]:
                     case "create_node":
-                        if "attrs" not in kwargs:
+                        if "id" not in kwargs or "attrs" not in kwargs:
                             return
-                        return self.create_node(kwargs["attrs"])
+                        return self.create_node(kwargs["id"], kwargs["attrs"])
 
                     case "delete_node":
                         if "id" not in kwargs:
@@ -198,9 +197,13 @@ class DatabaseManager:
 
         tr_id = str(uuid.uuid4())
 
+        uuid4 = base64.urlsafe_b64encode(
+            uuid.uuid4().bytes
+        ).decode().rstrip("=")
+
         self.db.sched_transaction(
             method="create_node", attrs=attrs,
-            tr_id=tr_id
+            id=uuid4, tr_id=tr_id
         )
 
         while tr_id not in self.db.replies:
