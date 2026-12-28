@@ -8,7 +8,9 @@ class UIKit:
 
         self.comm.register(
             "uikit", {
-                "request": self.request
+                "request": self.request,
+                "update_fs3handling": self.update_fs3handling,
+                "fs3handle": self.fs3handle
             }
         )
 
@@ -72,6 +74,38 @@ class UIKit:
     def request(self, id: str, rmethod: str, kwargs: dict):
 
         return self.builder.request(id, rmethod, kwargs)
+
+    def update_fs3handling(self):
+
+        self.comm.request("fs3", "unregister_handler", "uikit", "fs3handle")
+
+        for i in self.builder.objects.values():
+
+            if i.attrs["Attr.System.Type"] != "Node.UI.Application":
+                continue
+
+            filters = i.attrs["Attr.UI.Application.HandlingFilters"]
+            if not filters:
+                continue
+
+            for f in filters:
+                if not isinstance(f, list):
+                    continue
+
+                self.comm.request(
+                    "fs3", "register_handler", f,
+                    "uikit", "fs3handle", True
+                )
+
+    def fs3handle(self, id: str, method: str, args: dict, filters: list):
+
+        for i in self.builder.objects.values():
+
+            if i.attrs["Attr.System.Type"] != "Node.UI.Application":
+                continue
+
+            if filters in i.attrs["Attr.UI.Application.HandlingFilters"]:
+                i.fs3handle(id, method, args)
 
     def srv_cleanup(self):
 

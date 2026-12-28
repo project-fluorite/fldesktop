@@ -85,10 +85,15 @@ class Builder:
         if id not in self.objects:
             return
 
+        attrs = self.objects[id].attrs
+
         logging.debug(f"Object {id} was deleted, cleaning...")
 
         self.objects[id].delete()
         self.objects.pop(id)
+
+        if attrs["Attr.System.Type"] == "Node.UI.Application":
+            self.cm.update_fs3handling()
 
     def request(self, id, method, kwargs):
 

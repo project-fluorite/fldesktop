@@ -1,15 +1,23 @@
 class Handler:
-    def __init__(self, comm, filters: list, sv: str, method: str):
+    def __init__(self, comm, filters: list, sv: str,
+                 method: str, incf: bool = False):
         self.comm = comm
         self.filters = filters
         self.sv = sv
         self.method = method
+        self.incf = incf
 
     def handle(self, id: str, rmethod: str, args: dict):
-        return self.comm.request(
-            self.sv, self.method,
-            id, rmethod, args
-        )
+        if self.incf:
+            return self.comm.request(
+                self.sv, self.method,
+                id, rmethod, args, self.filters
+            )
+        else:
+            return self.comm.request(
+                self.sv, self.method,
+                id, rmethod, args
+            )
 
 
 class HandlerManager:
@@ -18,10 +26,10 @@ class HandlerManager:
 
         self.handlers = []
 
-    def register(self, filters: list, sv: str, method: str):
+    def register(self, filters: list, sv: str, method: str, incf: bool = False):
         "Register a handler"
 
-        self.handlers.append(Handler(self.comm, filters, sv, method))
+        self.handlers.append(Handler(self.comm, filters, sv, method, incf))
 
     def unregister(self, sv: str, method: str):
         "Unregister a handler"

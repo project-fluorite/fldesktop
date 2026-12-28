@@ -78,6 +78,7 @@ class FS3ListView(QListView):
 
             item = QStandardItem(icon, name)
             item.setEditable(False)
+            item.setData(node, Qt.UserRole)
             mdl.appendRow(item)
 
         self.setModel(mdl)

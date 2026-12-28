@@ -43,6 +43,7 @@ class SearchTab(QWidget):
         self.stack = QStackedWidget()
 
         self.flv = FS3ListView(self.comm)
+        self.flv.doubleClicked.connect(self.on_clicked)
         self.flv.set_icon_mode()
         self.stack.addWidget(self.flv)
 
@@ -90,10 +91,14 @@ class SearchTab(QWidget):
         else:
             self.stack.setCurrentIndex(1)
 
+    def on_clicked(self, index):
 
-    def on_clicked(self):
+        nodeid = index.data(Qt.UserRole)
 
-        self.callback()
+        self.comm.request(
+            "requestproxy", "request",
+            "fs3", "request", nodeid, "open"
+        )
 
 
 class GenericROTab(QWidget):

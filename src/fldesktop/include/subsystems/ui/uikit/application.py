@@ -7,6 +7,7 @@ class Application(UI):
             "Attr.UI.Application.Name": "",
             "Attr.UI.Application.Icon": \
                 comm.request("iconmgr", "get_src", "application-generic"),
+            "Attr.UI.Application.HandlingFilters": [],
             "Attr.UI.Package": "",
         })
 
@@ -22,7 +23,16 @@ class Application(UI):
     def apply_attrs(self):
         super().apply_attrs()
 
-        ...
+        self.comm.request("uikit", "update_fs3handling")
+
+    def fs3handle(self, id: str, method: str, args: dict = {}):
+
+        self.event(
+            type="handling",
+            id=id,
+            method=method,
+            args=args
+        )
 
     def delete(self):
 
