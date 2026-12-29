@@ -16,27 +16,34 @@ SERVICES = {
     "udev": {
         "exec": (
             "mkdir -p /run/udev && "
-            "/usr/lib/systemd/systemd-udevd --daemon && "
-            "while [ ! -S /run/udev/control ]; do sleep 0.1; done && "
-            "udevadm trigger --type=subsystems --action=add && "
-            "udevadm trigger --type=devices --action=add && "
-            "udevadm settle && "
-            "udevadm control --exit && "
-            "sleep 0.5 && "
-            "exec /usr/lib/systemd/systemd-udevd -N late"
+            "rm -f /run/udev/.ready /run/udev/control && "
+            "( "
+            "while [ ! -S /run/udev/control ]; do sleep 0.1; done; "
+            "udevadm trigger --type=subsystems --action=add; "
+            "udevadm trigger --type=devices --action=add; "
+            "udevadm settle; "
+            "touch /run/udev/.ready "
+            ") & "
+            "exec /usr/lib/systemd/systemd-udevd"
         ),
-        "wait": "while [ ! -S /run/udev/control ]; do sleep 0.05; done",
+        "wait": "while [ ! -e /run/udev/.ready ]; do sleep 0.05; done",
         "user": 0
     },
     "dbus": {
-        "exec": "mkdir -p /var/run/dbus /var/lib/dbus && dbus-uuidgen --ensure 2>/dev/null; exec dbus-daemon --system --nofork",
+        "exec": (
+            "mkdir -p /run/dbus /var/lib/dbus && "
+            "rm -f /run/dbus/pid /run/dbus/system_bus_socket && "
+            "dbus-uuidgen --ensure; "
+            "exec /usr/bin/dbus-daemon --system --nofork --nopidfile"
+        ),
         "wait": "while [ ! -S /run/dbus/system_bus_socket ]; do sleep 0.05; done",
         "user": 0
     },
     "weston": {
         "exec": (
-            "mkdir -p /tmp/.X11-unix && "
+            "mkdir -p /tmp/.X11-unix /run/user/0 && "
             "chmod 1777 /tmp/.X11-unix && "
+            "chmod 0700 /run/user/0 && "
             "export XDG_RUNTIME_DIR=/run/user/0 && "
             "export XDG_SEAT=seat0 && "
             "export SEATD_VTBOUND=0 && "
@@ -47,24 +54,46 @@ SERVICES = {
         "user": 0,
     },
     "bluetooth": {
-        "exec": "exec /usr/sbin/bluetoothd --nodetach",
-        "wait": "while [ ! -S /run/dbus/system_bus_socket ]; do sleep 0.05; done",
+        "exec": (
+            "mkdir -p /var/lib/bluetooth && "
+            "exec /usr/sbin/bluetoothd --nodetach"
+        ),
+        "wait": (
+            "until dbus-send --system --print-reply "
+            "--dest=org.freedesktop.DBus /org/freedesktop/DBus "
+            "org.freedesktop.DBus.NameHasOwner string:org.bluez 2>/dev/null "
+            "| grep -q true; do sleep 0.05; done"
+        ),
         "user": 0
     },
     "networkmanager": {
-        "exec": "exec /usr/sbin/NetworkManager --no-daemon",
-        "wait": "while [ ! -S /run/dbus/system_bus_socket ]; do sleep 0.05; done",
+        "exec": (
+            "mkdir -p /run/NetworkManager /var/lib/NetworkManager && "
+            "exec /usr/sbin/NetworkManager --no-daemon"
+        ),
+        "wait": (
+            "until dbus-send --system --print-reply "
+            "--dest=org.freedesktop.DBus /org/freedesktop/DBus "
+            "org.freedesktop.DBus.NameHasOwner "
+            "string:org.freedesktop.NetworkManager 2>/dev/null "
+            "| grep -q true; do sleep 0.05; done"
+        ),
         "user": 0
     },
     "cups": {
-        "exec": "exec /usr/sbin/cupsd -f",
+        "exec": (
+            "mkdir -p /run/cups /var/spool/cups /var/log/cups && "
+            "exec /usr/sbin/cupsd -f"
+        ),
         "wait": "while [ ! -S /run/cups/cups.sock ]; do sleep 0.05; done",
         "user": 0
     },
     "pipewire": {
         "exec": (
+            "mkdir -p /run/user/0 && "
+            "chmod 0700 /run/user/0 && "
             "export XDG_RUNTIME_DIR=/run/user/0 && "
-            "exec pipewire"
+            "exec /usr/bin/pipewire"
         ),
         "wait": "while [ ! -S /run/user/0/pipewire-0 ]; do sleep 0.05; done",
         "user": 0
