@@ -60,8 +60,6 @@ class Database:
 
     def set_attrs(self, id: str, attrs: dict, notify: bool = True) -> None:
 
-        logging.debug(f"Setting attrs! {id} {attrs}")
-
         if id in self.db:
             self.db[id].attrs.update(attrs)
 
