@@ -159,11 +159,13 @@ class Window(Surface):
     def close_window(self) -> None:
         "Closes the window"
 
-        Animation(
-            self.comm, self.parent(), self.grab(), "wclose",
-            {"pos": self.pos(), "size": self.size()},
-            lambda: ...
-        )
+        if not self.minimized:
+            Animation(
+                self.comm, self.parent(), self.grab(), "wclose",
+                {"pos": self.pos(), "size": self.size()},
+                lambda: ...
+            )
+
         self.on_close.emit()
         self.close()
 
