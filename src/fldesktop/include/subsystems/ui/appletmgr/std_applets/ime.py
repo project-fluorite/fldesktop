@@ -47,7 +47,7 @@ class IMEWidget(QWidget):
         if not c:
             return
 
-        self.comm.request("localemgr", "set_locale", locale)
+        self.comm.request("inputmgr", "set_locale", locale)
         self.locale_changed.emit(locale)
 
 
