@@ -29,6 +29,12 @@ init_seq = [
     "ui.fadeeffect",
     "ui.startupscreen",
 
+    "extsvinit.dbus",
+    "extsvinit.networkmanager",
+    "extsvinit.pipewire",
+    "extsvinit.wireplumber",
+    "extsvinit.cups",
+
     "fs3",
     "pkgmgr",
     "cfgmgr",
