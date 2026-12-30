@@ -53,6 +53,17 @@ class Window(UI):
     def apply_attrs(self):
         super().apply_attrs()
 
+        if not hasattr(self, "winid"):
+            return
+
+        props = {
+            "title": self.attrs["Attr.UI.Window.Title"],
+            "icon": self.get_win_icon(),
+            "type": self.attrs["Attr.UI.Window.Type"]
+        }
+
+        self.comm.request("wm", "update_window_props", self.winid, props)
+
     def delete(self):
 
         self.comm.request("wm", "close_window", self.winid)
