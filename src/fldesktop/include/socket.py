@@ -227,7 +227,7 @@ class SocketServer:
         except Exception as e:
             logging.critical(f"Failed to delete socket file: {e}")
 
-        logging.info("Appserver stopped")
+        logging.info("Socketserver stopped")
 
     def send(self, subsystem: str, data: dict):
         for h in list(self._client_handlers):
