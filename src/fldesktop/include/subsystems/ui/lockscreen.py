@@ -123,7 +123,7 @@ class UnlockBackendManager:
 class LockScreen(Surface):
     def __init__(self, comm) -> None:
         super().__init__(
-            comm, hover_materialize=True,
+            comm,
             layer=700, auto_attach=False,
             glass=False
         )

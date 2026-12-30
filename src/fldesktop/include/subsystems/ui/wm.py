@@ -14,24 +14,16 @@ import logging
 class Window(Surface):
     on_close = Signal()
 
-    def __init__(self, widget: QWidget, name: str, pkgname: str,
-                    parent: QWidget, identificator: int,
-                    comm, icon: QIcon, size: tuple = (400, 400),
-                    type: str = "normal"
-                ) -> None:
+    def __init__(self, identificator: int, props: dict, widget, comm) -> None:
         super().__init__(comm, auto_attach=False)
 
         self.setObjectName("surface")
         self.setAttribute(Qt.WA_DeleteOnClose)
 
-
-        self.widget = widget
-        self.name = name
-        self.pkgname = pkgname
         self.id = identificator
         self.comm = comm
-        self.qicon = icon
-        self.type = type
+        self.props = props
+        self.widget = widget
 
         self.overlays = []
 
@@ -39,6 +31,8 @@ class Window(Surface):
         self.effects = WindowEffects(self)
 
         # Setup gui
+        size = self.props["size"]
+        parent = self.comm.request("desktop", "get_instance")
         self.resize(size[0], size[1])
         self.move(
             (parent.width() - size[0]) // 2,
@@ -55,9 +49,9 @@ class Window(Surface):
         self.layout.addLayout(self.tlayout)
 
         # Title widgets
-        self.icon = QLabel(pixmap = icon.pixmap(QSize(24, 24)))
+        self.icon = QLabel()
 
-        self.title = QLabel(self.name)
+        self.title = QLabel()
         title_sh = QGraphicsDropShadowEffect(self.title)
         title_sh.setOffset(1, 1)
         title_sh.setColor(Qt.GlobalColor.black)
@@ -82,20 +76,8 @@ class Window(Surface):
         self.tlayout.addWidget(self.title)
 
         self.tlayout.addStretch()
-
-        match self.type:
-            case "normal":
-                btns = [self.iconify_btn, self.maximize_btn, self.close_btn]
-            case "toolwindow":
-                btns = [self.iconify_btn, self.close_btn]
-            case "messagebox":
-                btns = [self.close_btn]
-            case "importantdialog":
-                btns = []
-            case _:
-                btns = [self.close_btn]
         
-        for i in btns:
+        for i in [self.iconify_btn, self.maximize_btn, self.close_btn]:
             self.tlayout.addWidget(i)
             i.setObjectName("flatbtn")
             i.setFixedSize(24, 24)
@@ -131,7 +113,7 @@ class Window(Surface):
         self.prev_size_mi = None
 
         # Geometry management flags
-        self.resizing_allowed = (self.type == "normal")
+        self.resizing_allowed = True
         self.resizing = False
         self.dragging = False
         self.resizing_dir = ""
@@ -141,8 +123,38 @@ class Window(Surface):
         self.drag_start_pos = QPoint(0, 0)
         self.min_size = QSize(100, 100)
 
+        self.apply_props()
+
         # Show window
         self.animate_open()
+
+    def apply_props(self) -> None:
+
+        self.title.setText(self.props["title"])
+
+        self.icon.setPixmap(self.props["icon"].pixmap(QSize(24, 24)))
+
+        abtns = [self.iconify_btn, self.maximize_btn, self.close_btn]
+
+        match self.props["type"]:
+            case "normal":
+                btns = [self.iconify_btn, self.maximize_btn, self.close_btn]
+            case "toolwindow":
+                btns = [self.iconify_btn, self.close_btn]
+            case "messagebox":
+                btns = [self.close_btn]
+            case "importantdialog":
+                btns = []
+            case _:
+                btns = [self.close_btn]
+
+        for i in abtns:
+            if i in btns:
+                i.show()
+            else:
+                i.hide()
+
+        self.resizing_allowed = (self.props["type"] == "normal")
     
     def close_window(self) -> None:
         "Closes the window"
@@ -386,6 +398,19 @@ class Window(Surface):
         
         return super().resizeEvent(event)
 
+    def invoke_materialize(self, kind):
+
+        focus = self.comm.request("wm", "get_focus")
+
+        if focus == self.id:
+            return True
+
+        if kind == "click":
+            self.comm.request("wm", "change_focus", self.id)
+            return True
+
+        return False
+
 
 class WindowManager:
     def __init__(self, comm):
@@ -394,6 +419,7 @@ class WindowManager:
         self.comm.register("wm", {
             "create_window": self.create_window,
             "close_window": self.close_window,
+            "update_window_props": self.update_window_props,
             "change_focus": self.change_focus,
             "get_focus": self.get_focus,
             "set_window_menu": self.set_window_menu,
@@ -426,12 +452,17 @@ class WindowManager:
                 icon = self.comm.request(
                     "iconmgr", "get", "application-generic"
                 )
+
+        props = {
+            "title": name,
+            "icon": icon,
+            "package": package,
+            "size": size,
+            "type": type
+        }
         
-        win = Window(
-            widget, name, package,
-            self.comm.request("desktop", "get_instance"),
-            self.curid, self.comm, icon, size, type
-        )
+        win = Window(self.curid, props, widget, self.comm)
+
         self.windows.append(win)
 
         win.on_close.connect(lambda: self.windows.remove(win))
@@ -450,6 +481,14 @@ class WindowManager:
         for win in self.windows:
             if win.id == id:
                 win.close_window()
+
+    def update_window_props(self, winid: int, props: dict):
+        "Update window props"
+
+        for win in self.windows:
+            if win.id == winid:
+                win.props.update(props)
+                win.apply_props()
             
     def change_focus(self, id: int = None) -> None:
         "Change window focus"

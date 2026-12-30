@@ -62,8 +62,7 @@ class Panel(Surface):
     def __init__(self, comm):
         super().__init__(
             comm,
-            layer=2, layer_lock=True,
-            hover_materialize=True
+            layer=2, layer_lock=True
         )
         self.comm = comm
         self.setAttribute(Qt.WidgetAttribute.WA_AlwaysStackOnTop)

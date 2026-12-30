@@ -11,7 +11,7 @@ class Sidebar(Surface):
     def __init__(self, comm):
         super().__init__(
             comm, tint_color=(0, 0, 0), tint_alpha=1,
-            layer=3, layer_lock=True, hover_materialize=True
+            layer=3, layer_lock=True
         )
 
         self.comm = comm

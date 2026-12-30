@@ -104,3 +104,6 @@ class FadeEffect(Surface):
         self._start_fade("out", self.loop.exit)
         self._prepare_geometry()
         self.loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+
+    def invoke_materialize(self, kind):
+        return False

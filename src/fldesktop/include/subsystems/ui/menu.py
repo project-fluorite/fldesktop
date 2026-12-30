@@ -54,7 +54,7 @@ class EventFilter(QObject):
 
 class Menu(Surface): 
     def __init__(self, comm, widget: QWidget, anchor: QWidget, desktop):
-        super().__init__(comm, layer=5, hover_materialize=True, auto_attach=False)
+        super().__init__(comm, layer=5, auto_attach=False)
         self.desktop = desktop
         self.anchor = anchor
         self.active = False

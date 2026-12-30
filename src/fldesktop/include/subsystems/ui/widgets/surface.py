@@ -3,7 +3,6 @@ from PySide6.QtWidgets import QWidget
 
 from fldesktop.include.subsystems.ui.superfx import (
     PROP_ENABLE_GLOW,
-    PROP_HOVER_MAT,
     PROP_LAYER,
     PROP_LAYER_LOCKED,
     PROP_NEVER_MAT,
@@ -16,7 +15,6 @@ class Surface(QWidget):
     def __init__(self, comm, tint_color=None, tint_alpha=1,
                  size=(400, 300), parent=None,
                  z=1.0, glass=True, layer=None, layer_lock=False,
-                 hover_materialize=False,
                  never_materialize=False,
                  auto_attach=True):
         super().__init__(parent)
@@ -45,7 +43,6 @@ class Surface(QWidget):
         self._glass = bool(glass)
         self._layer = layer
         self._layer_lock = bool(layer_lock)
-        self._hover_materialize = bool(hover_materialize)
         self._never_materialize = bool(never_materialize)
 
         self._surface = None
@@ -58,7 +55,6 @@ class Surface(QWidget):
     def _apply_props(self):
         self.setProperty(PROP_LAYER, self._layer)
         self.setProperty(PROP_LAYER_LOCKED, self._layer_lock)
-        self.setProperty(PROP_HOVER_MAT, self._hover_materialize)
         self.setProperty(PROP_NEVER_MAT, self._never_materialize)
         if self.property(PROP_ENABLE_GLOW) is None:
             self.setProperty(PROP_ENABLE_GLOW, True)
@@ -168,20 +164,13 @@ class Surface(QWidget):
         except (TypeError, ValueError):
             return 1.0
 
-    def set_hover_materialize(self, enabled):
-        self._hover_materialize = bool(enabled)
-        self.setProperty(PROP_HOVER_MAT, self._hover_materialize)
-
-    def hover_materialize(self):
-        return self._hover_materialize
-
     def set_never_materialize(self, enabled):
         self._never_materialize = bool(enabled)
         self.setProperty(PROP_NEVER_MAT, self._never_materialize)
 
     def never_materialize(self):
         return self._never_materialize
-    
+
     def subscribe(self, signal, action):
         self.comm.subscribe(signal, action)
 
@@ -201,6 +190,9 @@ class Surface(QWidget):
         except (RuntimeError, SystemError):
             pass
         self.on_activate()
+
+    def invoke_materialize(self, kind):
+        return True
 
     def _on_attach(self):
         pass

@@ -10,7 +10,6 @@ PROP_LAYER_LOCKED = "compositor.layer_locked"
 PROP_ENABLE_GLOW = "compositor.enable_glow"
 PROP_TINT_SCALE = "compositor.tint_amount_scale"
 PROP_TINT_COLOR = "compositor.tint_color"
-PROP_HOVER_MAT = "compositor.materialize_on_hover"
 PROP_NEVER_MAT = "compositor.never_materialize"
 PROP_OPACITY = "compositor.opacity"
 PROP_CONTENT_STATIC = "compositor.content_static"
@@ -203,8 +202,16 @@ class Container(QWidget):
     def _never_materialize(self, w):
         return _prop(w, PROP_NEVER_MAT) is True
 
-    def _hover_materialize(self, w):
-        return _prop(w, PROP_HOVER_MAT) is True
+    def _invoke_materialize(self, w, kind):
+        fn = getattr(w, "invoke_materialize", None)
+        if not callable(fn):
+            return True
+        try:
+            return bool(fn(kind))
+        except Exception:
+            logging.exception(
+                "invoke_materialize(%r) raised", kind)
+            return True
 
     def materialize(self, w, by_hover=False):
         if not _alive(w):
@@ -357,7 +364,7 @@ class Container(QWidget):
                     and self._materialized_by_hover):
                 self.dematerialize()
             return
-        if self._hover_materialize(target):
+        if self._invoke_materialize(target, "hover"):
             self.materialize(target, by_hover=True)
             return
         if (self._materialized is not None
@@ -373,6 +380,8 @@ class Container(QWidget):
         if target is self._materialized:
             self._restack()
             self.renderer._request_frame()
+            return
+        if not self._invoke_materialize(target, "click"):
             return
         self.materialize(target, by_hover=False)
 
