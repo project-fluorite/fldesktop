@@ -305,7 +305,10 @@ class Window(Surface):
         self.comm.request("panel", "raise")
     
     def mousePressEvent(self, event) -> None:
-        
+
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+
         if not self.maximized:
             x = event.pos().x()
             y = event.pos().y()
