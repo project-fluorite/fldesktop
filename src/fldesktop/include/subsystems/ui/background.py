@@ -158,13 +158,14 @@ class Background(Surface):
         btype = self.comm.request("cfgmgr", "get", "background-type")
         color = self.comm.request("cfgmgr", "get", "background-color")
         wp = self.comm.request("cfgmgr", "get", "wallpaper")
+        wpp = self.comm.request("fs3", "open", wp)
 
-        if os.path.exists(wp) and btype == "wallpaper":
+        if os.path.exists(wpp) and btype == "wallpaper":
             self.show_pic()
-            self.pic = QPixmap(wp)
-        elif os.path.exists(wp) and btype == "video":
+            self.pic = QPixmap(wpp)
+        elif os.path.exists(wpp) and btype == "video":
             self.show_video()
-            self.video_player.setSource(QUrl.fromLocalFile(wp))
+            self.video_player.setSource(QUrl.fromLocalFile(wpp))
             self.video_player.play()
         else:
             self.show_pic()
