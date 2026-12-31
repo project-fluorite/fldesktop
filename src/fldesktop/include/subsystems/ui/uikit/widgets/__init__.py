@@ -5,7 +5,8 @@ from fldesktop.include.subsystems.ui.uikit.widgets import (
     icon, imageview,
     menubar, toolbar, menu, menuitem,
     tabs, canvas, overlay, decoration,
-    terminal, accelgraphicsview
+    terminal, accelgraphicsview,
+    fs3listview
 )
 
 
@@ -34,5 +35,5 @@ widgets = {
     "canvas": canvas.Canvas,
     "decoration": decoration.Decoration,
     "accelgraphicsview": accelgraphicsview.AccelGraphicsView,
-    "overlay": overlay.Overlay
+    "fs3listview": fs3listview.FS3ListView
 }
