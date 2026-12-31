@@ -46,7 +46,7 @@ class Tabs(Widget):
         if hasattr(widget, "qwidget"):
             title = next(
                 (v for k, v in widget.attrs.items() \
-                 if k.startswith("Attr.UI.") and k.endswith(".Text")),
+                 if k == "Attr.System.Name"),
                 "Tab"
             )
             self.qwidget.addTab(widget.qwidget, title)
