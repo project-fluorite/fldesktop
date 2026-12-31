@@ -36,7 +36,7 @@ class GlassConfig:
     noise: float = 0.014
 
     rim_strength: float = 0.65
-    sparkle_strength: float = 0.85
+    sparkle_strength: float = 0.6
     edge_offset: float = 0.012
     edge_sensitivity: float = 1.0
 

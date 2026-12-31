@@ -108,9 +108,6 @@ float hash21(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-// Усреднение глобального и кастомного цвета.
-// Когда кастомный не задан, uTintColor == uTint (см. _draw_window),
-// и формула вырождается в тождество.
 vec3 effective_tint_color() {
     return (uTint + uTintColor) * 0.5;
 }
@@ -190,7 +187,7 @@ vec3 edge_glow(vec2 localUV) {
                   + c_l * (lum_l * w_l)
                   + c_r * (lum_r * w_r);
 
-    float rim_amount = (rimCore + rimSoft * 0.10) * uRimStrength * 0.35;
+    float rim_amount = (rimCore + rimSoft * 0.25) * uRimStrength * 0.8;
 
     float cs = 0.13;
     vec2 cUL = localUV;
@@ -223,15 +220,15 @@ vec3 edge_glow(vec2 localUV) {
     vec3 eff_dir = eff / max(eff_len, 1e-4);
     float eff_lum = dot(eff, vec3(0.299, 0.587, 0.114));
 
-    float tint_amt = clamp(uTintAmount * 2.5, 0.0, 1.0);
+    float rim_tint_amt = clamp(uTintAmount * 0.3, 0.0, 0.3);
     float hue_boost = mix(1.0, 1.10, clamp(uTintAmount, 0.0, 1.0));
     float depth_boost = mix(1.0, 0.85 + 0.3 * eff_lum, uTintAmount);
 
     vec3 rim_tinted = eff_dir * (length(rimColor) * hue_boost * depth_boost);
     vec3 spark_tinted = eff_dir * (length(sparkle) * hue_boost * depth_boost);
 
-    vec3 rimFinal = mix(rimColor, rim_tinted, tint_amt) * rim_amount;
-    vec3 sparkleFinal = mix(sparkle, spark_tinted, tint_amt);
+    vec3 rimFinal = mix(rimColor, rim_tinted, rim_tint_amt) * rim_amount;
+    vec3 sparkleFinal = mix(sparkle, spark_tinted, rim_tint_amt);
 
     glow = rimFinal + sparkleFinal;
     return glow;
