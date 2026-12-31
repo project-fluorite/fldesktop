@@ -6,6 +6,7 @@ sys.path.insert(0, os.getcwd())
 from fldesktop.include.subsystem import Subsystem
 from fldesktop.include.subsystems.ui.thememgr import STD_COLORS
 import json
+import logging
 
 
 FALLBACK_CONFIG = {
@@ -22,44 +23,98 @@ FALLBACK_CONFIG = {
 }
 
 
+CFGN_FILTER = [{"op": "=", "attr": "Attr.System.Name", "value": "flcfg"}]
+
+
 class ConfigurationManager(Subsystem):
     def __init__(self):
         super().__init__("cfgmgr")
 
+        self.config = {}
+
         self.comm.register(
             "cfgmgr", {
                 "get": self.get_value,
-                "reload": self.load_config
+                "reload": self.reload,
+                "fs3reload": self.fs3reload
             }
         )
 
-        self.path = self.comm.request(
-            "osmgr", "get_path", "flcfg.json"
+        self.comm.request(
+            "fs3", "register_handler", CFGN_FILTER,
+            "cfgmgr", "fs3reload", proxy=True
         )
 
-        self.load_config()
+        self.reload()
 
-        #self.debounce = QTimer(interval=500, singleShot=True)
-        #self.debounce.timeout.connect(self.on_config_changed)
+        self.mainloop()
 
-        #self.watcher = QFileSystemWatcher([self.path])
-        #self.watcher.fileChanged.connect(self.debounce.start)
+    def find_cfg_node(self):
+
+        cnds = self.comm.request("fs3", "query", CFGN_FILTER)
+
+        if len(cnds) < 1:
+            # Create new config node
+            ndid = self.comm.request(
+                "fs3", "create_node",
+                {
+                    "Attr.System.Type": "Node.Container.Configuration",
+                    "Attr.System.Name": "flcfg"
+                }
+            )
+        else:
+            ndid = cnds[0]
+
+        return ndid
+    
+    def reload(self):
+
+        logging.info("Reloading config")
+
+        ndid = self.find_cfg_node()
+        path = self.comm.request("fs3", "open", ndid)
+
+        with open(path) as f:
+            try:
+                self.config = json.load(f)
+                self.fix_config()
+            except json.decoder.JSONDecodeError as e:
+                logging.critical(
+                    f"Failed to load config, default used: {str(e)}"
+                )
+                self.config = {}
+                self.fix_config()
 
         self.comm.emit("reload_config")
 
-        self.mainloop()
-    
-    def load_config(self):
-        "Load configuration"
+    def fs3reload(self, *args, **kwargs):
 
-        if self.path:
-            with open(self.path) as f:
-                try:
-                    self.config = json.load(f)
-                except json.decoder.JSONDecodeError:
-                    self.config = FALLBACK_CONFIG
-        else:
-            self.config = FALLBACK_CONFIG
+        self.reload()
+
+    def fix_config(self):
+
+        logging.debug("Fixing config")
+
+        if not isinstance(self.config, dict):
+            self.config = {}
+
+        good = True
+
+        for key, val in FALLBACK_CONFIG.items():
+            if key in self.config:
+                if type(val) != type(self.config[key]):
+                    self.config[key] = val
+                    good = False
+            else:
+                self.config[key] = val
+                good = False
+
+        if not good:
+            logging.debug("Writing fixed config")
+            ndid = self.find_cfg_node()
+            path = self.comm.request("fs3", "open", ndid)
+            with open(path, "w") as f:
+                json.dump(self.config, f, indent=4)
     
     def get_value(self, key: str):
         "Return value"
@@ -71,12 +126,6 @@ class ConfigurationManager(Subsystem):
                 return FALLBACK_CONFIG[key]
             else:
                 return None
-    
-    def on_config_changed(self):
-        "Handle config file changes"
-
-        self.load_config()
-        self.comm.emit("reload_config")
 
 
 if __name__ == "__main__":
