@@ -1127,13 +1127,17 @@ class GLRender(QOpenGLWidget):
     def _tint_color(self, w):
         v = _prop(w, PROP_TINT_COLOR)
         if v is None:
-            return (1.0, 1.0, 1.0)
+            return None
         try:
             if len(v) == 3:
-                return (float(v[0]), float(v[1]), float(v[2]))
+                return (
+                    float(v[0]) / 255.0,
+                    float(v[1]) / 255.0,
+                    float(v[2]) / 255.0,
+                )
         except (TypeError, ValueError, IndexError):
             pass
-        return (1.0, 1.0, 1.0)
+        return None
 
     def _opacity(self, w):
         v = _prop(w, PROP_OPACITY)
@@ -1203,7 +1207,10 @@ class GLRender(QOpenGLWidget):
         s = self._set
         s("window", "uRectMin", x / W, y / H)
         s("window", "uRectSize", ww / W, wh / H)
-        s("window", "uTintColor", *self._tint_color(wd))
+        tc = self._tint_color(wd)
+        if tc is None:
+            tc = tuple(cfg.tint)
+        s("window", "uTintColor", *tc)
         s("window", "uTintAmount", cfg.tint_amount * self._tint_scale(wd))
         s("window", "uOpacity", self._opacity(wd))
         s("window", "uEnableGlow", 1.0 if self._enable_glow(wd) else 0.0)

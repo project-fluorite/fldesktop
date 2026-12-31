@@ -108,6 +108,13 @@ float hash21(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+// Усреднение глобального и кастомного цвета.
+// Когда кастомный не задан, uTintColor == uTint (см. _draw_window),
+// и формула вырождается в тождество.
+vec3 effective_tint_color() {
+    return (uTint + uTintColor) * 0.5;
+}
+
 vec3 sample_side(int side, float offset) {
     vec3 acc = vec3(0.0);
     for (int i = 0; i < 3; i++) {
@@ -211,7 +218,7 @@ vec3 edge_glow(vec2 localUV) {
                   + ccLL * (gLL * sLL)
                   + ccLR * (gLR * sLR)) * uSparkleStrength * 0.5;
 
-    vec3 eff = uTint * uTintColor;
+    vec3 eff = effective_tint_color();
     float eff_len = length(eff);
     vec3 eff_dir = eff / max(eff_len, 1e-4);
     float eff_lum = dot(eff, vec3(0.299, 0.587, 0.114));
@@ -259,8 +266,8 @@ vec3 glass_tint(vec2 sceneUV, vec2 fromCenter, float r_lens) {
             clamp(lensUV, vec2(0.001), vec2(0.999))).rgb;
     }
 
-    vec3 effective_tint = uTint * uTintColor;
-    return mix(blur * 0.92, effective_tint, uTintAmount);
+    vec3 eff = effective_tint_color();
+    return mix(blur * 0.92, eff, uTintAmount);
 }
 
 vec3 glass_waves(vec3 tinted, vec2 uvQt) {

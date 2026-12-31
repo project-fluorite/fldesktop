@@ -386,13 +386,17 @@ class SimpleRender(QWidget):
     def _tint_color(self, w):
         v = _prop(w, PROP_TINT_COLOR)
         if v is None:
-            return (1.0, 1.0, 1.0)
+            return None
         try:
             if len(v) == 3:
-                return (float(v[0]), float(v[1]), float(v[2]))
+                return (
+                    float(v[0]) / 255.0,
+                    float(v[1]) / 255.0,
+                    float(v[2]) / 255.0,
+                )
         except (TypeError, ValueError, IndexError):
             pass
-        return (1.0, 1.0, 1.0)
+        return None
 
     def _opacity(self, w):
         v = _prop(w, PROP_OPACITY)
@@ -552,9 +556,13 @@ class SimpleRender(QWidget):
 
         if r.glass:
             tr, tg, tb = self.config.tint
-            tr = max(0.0, min(1.0, float(tr) * tint_override[0]))
-            tg = max(0.0, min(1.0, float(tg) * tint_override[1]))
-            tb = max(0.0, min(1.0, float(tb) * tint_override[2]))
+            if tint_override is not None:
+                tr = (float(tr) + tint_override[0]) * 0.5
+                tg = (float(tg) + tint_override[1]) * 0.5
+                tb = (float(tb) + tint_override[2]) * 0.5
+            tr = max(0.0, min(1.0, float(tr)))
+            tg = max(0.0, min(1.0, float(tg)))
+            tb = max(0.0, min(1.0, float(tb)))
             strength = (float(self.config.tint_amount) * 1.5
                         * tint_scale * opacity)
             a = int(max(0.0, min(1.0, strength)) * 255)

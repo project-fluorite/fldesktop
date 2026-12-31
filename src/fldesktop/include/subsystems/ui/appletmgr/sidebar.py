@@ -10,7 +10,7 @@ from fldesktop.include.subsystems.ui.widgets.animation import Animation
 class Sidebar(Surface):
     def __init__(self, comm):
         super().__init__(
-            comm, tint_color=(0, 0, 0), tint_alpha=1,
+            comm, tint_color=(0, 0, 0), tint_alpha=1.5,
             layer=3, layer_lock=True
         )
 
@@ -80,7 +80,7 @@ class Sidebar(Surface):
         Animation(
             self.comm, self.parent(), self.grab(), "sbopen",
             {"pos": self.pos(), "size": self.size(),
-             "tint_color": (0, 0, 0), "tint_alpha": 1},
+             "tint_color": (0, 0, 0), "tint_alpha": 1.5},
             lambda s=self: phase2(s)
         )        
 
@@ -91,7 +91,7 @@ class Sidebar(Surface):
         Animation(
             self.comm, self.parent(), self.grab(), "sbclose",
             {"pos": self.pos(), "size": self.size(),
-             "tint_color": (0, 0, 0), "tint_alpha": 1}, lambda: ...
+             "tint_color": (0, 0, 0), "tint_alpha": 1.5}, lambda: ...
         )
         super().hide()
 
